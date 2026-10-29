@@ -126,7 +126,10 @@ export const handheldCore = {
   },
 
   async play() {
-    if (mod) mod.resumeGame();
+    if (mod) {
+      mod.resumeGame();
+      mod.SDL2?.audioContext?.resume?.();
+    }
   },
 
   // Muss nach einer Nutzereingabe aufgerufen werden, sonst bleibt der Audio-Kontext auf Mobilgeräten stumm.
@@ -155,7 +158,10 @@ export const handheldCore = {
   },
 
   async pause() {
-    if (mod) mod.pauseGame();
+    if (mod) {
+      mod.pauseGame();
+      mod.SDL2?.audioContext?.suspend?.(); // sonst läuft der Audio-Kontext im Hintergrund weiter
+    }
   },
 
   async stop() {

@@ -836,6 +836,23 @@ async function openSwitcher(current) {
 
 // ---------- Start ----------
 
+// Beim Verlassen der App (Home-Taste, Tab-Wechsel) das laufende Spiel anhalten und Ton abschalten.
+// Beim Zurückkehren läuft es weiter, sofern es vorher lief.
+let resumeOnShow = false;
+document.addEventListener('visibilitychange', () => {
+  const s = currentSession;
+  if (!s) return;
+  if (document.hidden) {
+    if (!resumeOnShow) {
+      resumeOnShow = true;
+      s.core.pause?.().catch?.(() => {});
+    }
+  } else if (resumeOnShow) {
+    resumeOnShow = false;
+    s.core.play?.().catch?.(() => {});
+  }
+});
+
 render();
 
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
