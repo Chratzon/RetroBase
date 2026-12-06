@@ -9,6 +9,9 @@
 //    Y = Länge des Handys  (0 = Unterkante des Handys / Boden der Tasche)
 //    Z = Dicke             (0 = Displayseite des Handys, +Z = nach hinten)
 //
+//  Anleitung, STL-Dateien und Bilder liegen bewusst nicht im Repo,
+//  sondern in den Projektdateien (huelle/Anleitung.md).
+//
 //  Teile:  body        Grundkörper (Tasche + Rucksack-Modul hinten)
 //          cover       Rückdeckel (wird verschraubt)
 //          shim_left / shim_right   seitliche Einsätze (Federn oder massiv)

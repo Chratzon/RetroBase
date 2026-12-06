@@ -38,7 +38,6 @@ js/app.js               Routing, Startscreen, Bibliothek, Spielansicht, Menüs
 js/db.js                IndexedDB: ROMs und Spielstände
 js/input.js             Eingabe: Tastatur, On-Screen-Tasten, Gamepad
 js/cores/handheld.js    Handheld-Core (Adapter um mGBA)
-hardware/huelle/        3D-druckbare Hülle fürs Handy mit Modulschacht (OpenSCAD + STL)
 js/cores/cube.js         Cube-Platzhalter
 vendor/mgba/           Vendored mGBA 2.5.1 (MPL-2.0, siehe LICENSE)
 ```
