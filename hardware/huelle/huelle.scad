@@ -95,7 +95,8 @@ pcb_h = 50;
 pcb_hole_inset = 2.5;
 standoff_h = 3;
 usb_zone = 20;
-conn_gap = 6;
+// Abstand Platine -> Modulschacht: der Pico ragt oben 5 mm über die Platine, darüber die Pins des Schachts
+conn_gap = 12;
 
 /* [Modulschacht (Ersatzteil NACHMESSEN!)] */
 conn_w = 64;
@@ -397,7 +398,7 @@ module cart_dummy() {
 }
 module pcb_dummy() {
     color("#2e7d32") translate([-pcb_w / 2, pcb_y0, z_m0 + standoff_h]) cube([pcb_w, pcb_h, 1.6]);
-    color("#1b5e20") translate([-10.5, pcb_y0 - 1, z_m0 + standoff_h + 1.6 + 2.5]) cube([21, 51, 1]);
+    color("#1b5e20") translate([-10.5, pcb_y1 + 5 - 51, z_m0 + standoff_h + 1.6 + 2.5]) cube([21, 51, 1]);   // Pico 2, ragt oben 5 mm über
     color("#222") for (i = [0, 1]) translate([14 + i * 10, pcb_y0 + 15, z_m0 + standoff_h + 1.6]) cube([7.6, 20, 4]);
 }
 module conn_dummy() color("#333") translate([-conn_w / 2, conn_y0, z_m0]) cube([conn_w, conn_h, conn_d]);
