@@ -12,108 +12,103 @@
 //  Anleitung, STL-Dateien und Bilder liegen bewusst nicht im Repo,
 //  sondern in den Projektdateien (huelle/Anleitung.md).
 //
-//  Teile:  body        Grundkörper (Tasche + Rucksack-Modul hinten)
-//          cover       Rückdeckel (wird verschraubt)
-//          shim_left / shim_right   seitliche Einsätze (Federn oder massiv)
-//          back_shim   Rücken-Feder (2x drucken)
-//          usb_carrier Halter für den gewinkelten USB-C-Stecker
-//          slot_test   kleines Teststück: nur der Modulschacht + Halter
+//  Teile:  body       Grundkörper (Tasche + Elektronikfach hinten)
+//          cover      Rückdeckel (wird verschraubt)
+//          front      Frontblende mit Tasten (wird von oben eingeschoben)
+//          spring     Federlippe, 4x drucken (2x seitlich, 2x hinten)
+//          slot_test  kleines Teststück: nur der Halter des Modulschachts
+//
+//  Die Federlippen sind für alle Handys gleich: sie zentrieren das Handy
+//  seitlich und drücken es nach vorne gegen die Frontblende. Dadurch
+//  haben die Tasten immer denselben Abstand zum Display.
 // =====================================================================
 
 /* [Was soll angezeigt / exportiert werden?] */
-// assembly = Vorschau zusammengebaut, exploded = auseinandergezogen
-part = "assembly"; // [assembly, open, exploded, body, cover, shim_left, shim_right, back_shim, usb_carrier, slot_test]
+part = "assembly"; // [assembly, section, open, exploded, body, cover, front, spring, slot_test]
 
-/* [Handy (mit oder ohne Schutzhülle messen!)] */
-// Breite des Handys inkl. Schutzhülle (Galaxy A54 ohne Hülle: 76.7)
+/* [Handy (nur für die Vorschau, die Hülle passt sich selbst an)] */
 phone_w = 76.7;
-// Dicke des Handys inkl. Schutzhülle (Galaxy A54 ohne Hülle: 8.2; Kamerabuckel ignorieren)
 phone_t = 8.2;
-// Länge des Handys (nur für die Vorschau)
 phone_l = 158.2;
-// USB-C-Buchse: seitlicher Versatz von der Mitte (meist 0)
+// USB-C-Buchse: seitlicher Versatz von der Mitte
 port_x = 0;
-// USB-C-Buchse: Abstand Displayseite -> Buchsenmitte. -1 = automatisch (halbe Dicke)
-port_z = -1;
 
 /* [Grundkörper] */
-// Innenbreite der Tasche (größtes Handy+Hülle, das passen soll, + ca. 4 mm)
+// Innenbreite der Tasche: breitestes Handy (mit Schutzhülle), das passen soll
 pocket_w = 86;
-// Innentiefe der Tasche (dickstes Handy+Hülle, das passen soll, + ca. 1 mm)
-pocket_d = 13;
-// Wie weit die Seitenwände am Handy hochgehen
-sleeve_h = 55;
-// Wandstärke seitlich
-side_wall = 3;
-// Wand zwischen Handy und Elektronik
-back_wall = 3;
-// Stärke der vorderen Kante (Displayseite)
-front_t = 2;
-// Höhe der unteren vorderen Lippe (deckt den Rand unter dem Display ab)
-lip_bottom = 3.5;
-// Höhe des Bodens unter dem Handy (Platz für USB-Stecker + Kabel)
+// Innentiefe der Tasche: dickstes Handy (mit Schutzhülle), das passen soll
+pocket_d = 13.5;
+// Wie weit Seitenwände und Frontblende am Handy hochgehen
+sleeve_h = 68;
+// Wandstärke seitlich (enthält die Aussparung für die Federlippe)
+side_wall = 5;
+// Wand zwischen Handy und Elektronik (enthält die Aussparungen der Rücken-Federn)
+back_wall = 5;
+// Rand vor der Frontblende
+rim = 1.2;
+// Höhe des Bodens unter dem Handy
 floor_h = 12;
-// Rundungsradius außen
+// Breite der Öffnung im Boden (dort wird das Kabel eingesteckt)
+floor_open_w = 56;
 round_r = 3;
 
+/* [Federlippen] */
+// Wie weit die entspannte Feder in die Tasche ragt
+spring_reach = 8;
+// Dicke der Federzunge (2.2 für PETG)
+spring_t = 2.2;
+// Breite der Federlippe
+spring_w = 10.5;
+// Tiefe der Aussparung, in die sich die Feder flach legt
+spring_recess = 3.2;
+// x-Position der beiden Rücken-Federn
+back_spring_x = 22;
+
+/* [Frontblende und Tasten] */
+panel_t = 3.5;
+// Abstand Taste <-> Display in Ruhe (Tastenweg)
+key_travel = 1.2;
+// Hat die Schutzhülle einen erhöhten Rand ums Display? Höhe hier eintragen
+case_lip = 0;
+// Dicke der Biegegelenke
+hinge_t = 0.8;
+// Breite der Schlitze um die Tasten
+slit = 0.6;
+// Höhe der Tastenmitte (Steuerkreuz, A, B, Start) über der Handy-Unterkante
+ctrl_y = 45.4;
+// Tastenpositionen relativ zur Mitte, von vorne gesehen (+ = rechts), aus dem RetroBase-Layout im Hochformat (Galaxy A54)
+dpad_x = -19.3;
+dpad_arm = 8.5;
+b_x = 15.8;
+a_x = 27.1;
+ab_d = 8.6;
+pill_x = 0.9;
+select_dy = 6.7;
+pill_w = 10;
+pill_h = 4.4;
+
 /* [Elektronik-Fach hinten] */
-// Innentiefe des Elektronik-Fachs
-mod_d = 15;
-// Dicke des Rückdeckels
+mod_d = 13;
 cover_t = 2.4;
-// Lochrasterplatine: Breite (X)
 pcb_w = 70;
-// Lochrasterplatine: Höhe (Y)
 pcb_h = 50;
-// Abstand der Befestigungslöcher vom Platinenrand
 pcb_hole_inset = 2.5;
-// Höhe der Abstandshalter unter der Platine (Platz für Lötstellen)
 standoff_h = 3;
-// Platz unterhalb der Platine für den Micro-USB-Stecker am Pico
 usb_zone = 20;
-// Abstand Platine -> Modulschacht (Platz für die Pins des Schachts)
 conn_gap = 6;
 
 /* [Modulschacht (Ersatzteil NACHMESSEN!)] */
-// Schacht-Bauteil: Gesamtbreite (X)
 conn_w = 64;
-// Schacht-Bauteil: Tiefe (Z)
 conn_d = 10;
-// Schacht-Bauteil: Höhe ohne Pins (Y)
 conn_h = 12;
-// Wie tief das Modul im Schacht steckt
 cart_insert = 7;
-// Wie weit das Modul oben herausschaut (zum Greifen)
 cart_out = 25;
 
 /* [Spielmodul] */
 cart_w = 57;
-// 7.8 für klassische graue Module, 9 für die etwas dickeren Farb-Module
 cart_t = 9;
 cart_l = 65;
 cart_clear = 0.6;
-
-/* [Seiten-Einsätze] */
-// auto = Feder wenn genug Platz, sonst massiv
-shim_style = "auto"; // [auto, spring, solid]
-// Wie weit der Einsatz vorne über den Handyrand greift
-shim_lip = 2;
-// Vorspannung der Federn (mm, pro Seite)
-spring_pre = 0.6;
-// Stärke der Federzunge (1.2 für PETG, 1.6 für PLA)
-leaf_t = 1.2;
-// Anzahl der Federbögen pro Einsatz
-leaf_n = 2;
-
-/* [USB-C-Stecker (90° gewinkelt, Kabel geht zur flachen Seite raus)] */
-// Breite des Steckergehäuses (X)
-ovm_w = 12;
-// Dicke des Steckergehäuses (Y, also senkrecht)
-ovm_h = 6.5;
-// Wie weit das Gehäuse vor die Steckermitte ragt (Richtung Display)
-ovm_front = 4;
-// Stecker etwas höher (+) oder tiefer (-) setzen
-plug_raise = 0;
 
 /* [Schrauben] */
 // Loch für Gewindeeinsätze M3 (4.0) oder direkt M3 schneidend (2.6)
@@ -123,32 +118,29 @@ insert_depth = 6;
 /* [Hidden] */
 $fn = 40;
 eps = 0.01;
-clr = 0.25;                      // Spiel zwischen gedruckten Teilen
+clr = 0.25;
 
 // ---------- abgeleitete Maße ----------
-PZ   = port_z < 0 ? phone_t / 2 : port_z;
-OW   = pocket_w + 2 * side_wall;   // Außenbreite
-floor_t = 1.6;                     // Bodenstärke unter Hohlräumen
-top_t   = 2.4;                     // Deckelstärke oben am Modul
-z_m0 = pocket_d + back_wall;       // Elektronikfach vorne
-z_m1 = z_m0 + mod_d;               // Elektronikfach hinten (= Deckel innen)
-y_in0 = -floor_h + floor_t;        // Innenboden Elektronikfach
+OW = pocket_w + 2 * side_wall;
+floor_t = 1.6;
+top_t = 2.4;
+panel_groove = 1.5;
+z_front = -panel_t - 0.2 - rim;
+z_m0 = pocket_d + back_wall;
+z_m1 = z_m0 + mod_d;
+y_in0 = -floor_h + floor_t;
 pcb_y0 = y_in0 + usb_zone;
 pcb_y1 = pcb_y0 + pcb_h;
 conn_y0 = pcb_y1 + conn_gap;
 conn_y1 = conn_y0 + conn_h;
-cart_zc = z_m0 + conn_d / 2;       // Modul-Mitte in Z
+cart_zc = z_m0 + conn_d / 2;
 cart_y0 = conn_y1 - cart_insert;
 module_top = cart_y0 + cart_l - cart_out;
-side_st = (pocket_w - phone_w) / 2;          // Dicke Seiten-Einsatz
-back_st = pocket_d - phone_t;                // Dicke Rücken-Einsatz
-base_t = 1.6;                                // Grundplatte der Einsätze
-groove_d = 1.4; groove_a = 4; groove_b = 6;  // Schwalbenschwanz-Nut
-back_groove_x = 22;
-carrier_w = 18;
-carrier_z0 = 0.6;
+spring_h = sleeve_h - 0.5;
+spring_block = 12;
+spring_stop = spring_h - spring_block;      // Unterkante Halteblock
 boss_d = 7.5;
-boss_x = pocket_w / 2 - boss_d / 2 + 0.5;   // 0.5 mm in die Wand eingebettet
+boss_x = pocket_w / 2 - boss_d / 2 + 0.5;
 boss_pos = [
     [-boss_x, y_in0 + boss_d / 2 - 0.5], [boss_x, y_in0 + boss_d / 2 - 0.5],
     [-boss_x, (pcb_y1 + conn_y0) / 2 + 2], [boss_x, (pcb_y1 + conn_y0) / 2 + 2],
@@ -156,17 +148,16 @@ boss_pos = [
 ];
 pcb_holes = [for (sx = [-1, 1], sy = [0, 1])
     [sx * (pcb_w / 2 - pcb_hole_inset), sy == 0 ? pcb_y0 + pcb_hole_inset : pcb_y1 - pcb_hole_inset]];
+panel_screws = [[-(pocket_w / 2 - 4), -floor_h / 2], [pocket_w / 2 - 4, -floor_h / 2]];
 
-echo(str("Seiten-Einsatz: ", side_st, " mm  |  Rücken-Einsatz: ", back_st, " mm"));
-echo(str("Gesamtmaße: B ", OW, " x H ", module_top + floor_h, " x T ", z_m1 + cover_t + front_t, " mm"));
-assert(side_st >= 0, "Handy ist breiter als die Tasche: pocket_w vergrößern");
-assert(back_st >= 0, "Handy ist dicker als die Tasche: pocket_d vergrößern");
+echo(str("Passt für Handys von ", pocket_w - 2 * spring_reach, " bis ", pocket_w - 1, " mm Breite und ",
+         pocket_d - spring_reach, " bis ", pocket_d - 0.5, " mm Dicke (jeweils inkl. Schutzhülle)"));
+echo(str("Gesamtmaße: B ", OW, " x H ", module_top + floor_h, " x T ", z_m1 + cover_t - z_front, " mm"));
 
 // ---------- Helfer ----------
 module box(x0, x1, y0, y1, z0, z1)
     translate([min(x0, x1), min(y0, y1), min(z0, z1)]) cube([abs(x1 - x0), abs(y1 - y0), abs(z1 - z0)]);
 
-// Quader mit runden Kanten, Unterseite (−Y) flach
 module rbox(x0, x1, y0, y1, z0, z1, r) {
     hull() for (x = [x0 + r, x1 - r], z = [z0 + r, z1 - r]) {
         translate([x, y0, z]) rotate([-90, 0, 0]) cylinder(r = r, h = eps);
@@ -174,23 +165,23 @@ module rbox(x0, x1, y0, y1, z0, z1, r) {
     }
 }
 
-// Schwalbenschwanz-Profil (2D): Öffnung a an Fläche, Breite b in Tiefe d
+// Schwalbenschwanz (2D): Öffnung a an der Fläche, Breite b in Tiefe d (+y)
 module dovetail2d(a, b, d) { polygon([[-a / 2, 0], [a / 2, 0], [b / 2, d], [-b / 2, d]]); }
 
-// Federbögen (2D): x = Auslenkung von der Grundplatte, y = Höhe
-module leaf2d(reach, h, n, t) {
-    L = (h - 4) / n;
-    for (i = [0 : n - 1]) translate([0, 2 + i * L]) {
-        steps = 24;
-        outer = [for (k = [0 : steps]) [reach * sin(180 * k / steps), L * k / steps]];
-        inner = [for (k = [steps : -1 : 0]) [max(0, reach * sin(180 * k / steps) - t) - eps, L * k / steps]];
-        polygon(concat(outer, inner));
-    }
-}
-
 // ---------- Außenformen ----------
-module shell_sleeve() rbox(-OW / 2, OW / 2, -floor_h, sleeve_h, -front_t, z_m0, round_r);
+module shell_sleeve() rbox(-OW / 2, OW / 2, -floor_h, sleeve_h, z_front, z_m0, round_r);
 module shell_module() rbox(-OW / 2, OW / 2, -floor_h, module_top, pocket_d, z_m1 + cover_t, round_r);
+
+// Aussparung einer Federlippe, in die Wand hinein (+y im Profil):
+// oben Schwalbenschwanz für den Halteblock, darunter schmaler (Anschlag)
+module spring_slot(len_top) {
+    // unterer Teil: Platz zum Flachlegen der Federzunge
+    translate([0, spring_stop + eps, 0]) rotate([90, 0, 0]) linear_extrude(spring_stop + 1)
+        translate([-(spring_w - 0.5) / 2, 0]) square([spring_w - 0.5, spring_recess + clr]);
+    // oberer Teil: Schwalbenschwanz
+    translate([0, spring_stop, 0]) rotate([-90, 0, 0]) linear_extrude(len_top)
+        mirror([0, 1, 0]) dovetail2d(spring_w + 2 * clr, spring_w + 2 + 2 * clr, spring_recess + clr);
+}
 
 // ---------- Grundkörper ----------
 module body_raw() {
@@ -200,58 +191,42 @@ module body_raw() {
                 union() { shell_sleeve(); shell_module(); }
                 // Handy-Tasche
                 box(-pocket_w / 2, pocket_w / 2, 0, 500, 0, pocket_d);
-                // vorne offen (über der unteren Lippe)
-                box(-pocket_w / 2, pocket_w / 2, lip_bottom, 500, -50, eps);
+                // Schlitz für die Frontblende (seitlich in den Wänden geführt)
+                box(-pocket_w / 2 - panel_groove - clr, pocket_w / 2 + panel_groove + clr, -500, 500, -panel_t - 0.2, 0);
+                // vorne offen, nur ein schmaler Rahmen hält die Blende
+                box(-pocket_w / 2, pocket_w / 2, -500, 500, -50, -panel_t);
+                // Öffnung im Boden: hier wird das Kabel von unten eingesteckt
+                box(port_x - floor_open_w / 2, port_x + floor_open_w / 2, -500, 1, -1, pocket_d);
                 // Elektronikfach
                 box(-pocket_w / 2, pocket_w / 2, y_in0, module_top - top_t, z_m0, 500);
-                // Nuten für die Seiten-Einsätze
-                for (s = [-1, 1])
-                    translate([s * pocket_w / 2, -eps, pocket_d / 2]) rotate([-90, 0, 0])
-                        linear_extrude(500) rotate(s > 0 ? -90 : 90) dovetail2d(groove_a, groove_b, groove_d);
-                // Nuten für die Rücken-Federn
-                for (s = [-1, 1])
-                    translate([s * back_groove_x, -eps, pocket_d]) rotate([-90, 0, 0])
-                        linear_extrude(module_top - top_t) rotate(180) dovetail2d(groove_a, groove_b, groove_d);
-                // Schacht für den USB-Halter
-                box(port_x - carrier_w / 2, port_x + carrier_w / 2, y_in0, 1, carrier_z0, pocket_d + eps);
-                // Kabelkanal nach hinten ins Elektronikfach
-                box(port_x - 7, port_x + 7, y_in0, 0, pocket_d - 1, z_m0 + 1);
+                // Aussparungen für die seitlichen Federlippen
+                for (s = [-1, 1]) translate([s * pocket_w / 2, 0, pocket_d / 2])
+                    multmatrix([[0, 0, s, 0], [0, 1, 0, 0], [1, 0, 0, 0], [0, 0, 0, 1]]) spring_slot(100);
+                // Aussparungen für die Rücken-Federn (oben offen bis zur Oberkante)
+                for (s = [-1, 1]) translate([s * back_spring_x, 0, pocket_d])
+                    spring_slot(module_top + 10);
+                // Kabeldurchführung vom Elektronikfach in die Bodenöffnung
+                box(port_x - 7, port_x + 7, y_in0, -2, pocket_d - 1, z_m0 + 1);
                 // Öffnung oben für das Spielmodul
                 box(-cart_w / 2 - cart_clear, cart_w / 2 + cart_clear, module_top - top_t - 1, module_top + 1,
                     cart_zc - cart_t / 2 - cart_clear, cart_zc + cart_t / 2 + cart_clear);
-                // Schallkanäle für Lautsprecher/Mikrofon an der Handy-Unterseite
-                for (s = [-1, 1])
-                    box(s > 0 ? carrier_w / 2 + 2 : -32, s > 0 ? 32 : -carrier_w / 2 - 2, -2, eps, -10, pocket_d / 2 + 3);
             }
-            // --- Innenleben ---
-            // Schraubdome für den Deckel
             for (p = boss_pos) translate([p[0], p[1], z_m0 - eps]) cylinder(d = boss_d, h = mod_d + eps);
-            // Abstandshalter für die Lochrasterplatine
             for (p = pcb_holes) translate([p[0], p[1], z_m0 - eps]) cylinder(d = 5, h = standoff_h + eps);
-            // Führungsschienen für das Spielmodul
             for (s = [-1, 1])
                 box(s * (cart_w / 2 + cart_clear), s * (cart_w / 2 + cart_clear + 2), conn_y1, module_top - top_t + eps,
                     z_m0 - eps, z_m1);
-            // Halter für den Modulschacht (Enden, mit Auflage unten und oben)
             for (s = [-1, 1]) {
-                xa = s * (conn_w / 2 + clr); xb = s * (conn_w / 2 + clr + 3);
-                box(min(xa, xb), max(xa, xb), conn_y0 - 2, conn_y1 + 1.5, z_m0 - eps, z_m0 + conn_d);
-                // Auflage unten (Pins bleiben frei)
-                xc = s * (conn_w / 2 - 3);
-                box(min(xc, xb), max(xc, xb), conn_y0 - 2, conn_y0, z_m0 - eps, z_m0 + conn_d);
-                // Halte-Nase oben
-                box(min(xc, xb), max(xc, xb), conn_y1 + clr, conn_y1 + 1.5 + clr, z_m0 - eps, z_m0 + conn_d);
+                xa = s * (conn_w / 2 + clr); xb = s * (conn_w / 2 + clr + 3); xc = s * (conn_w / 2 - 3);
+                box(xa, xb, conn_y0 - 2, conn_y1 + 1.5, z_m0 - eps, z_m0 + conn_d);
+                box(xc, xb, conn_y0 - 2, conn_y0, z_m0 - eps, z_m0 + conn_d);
+                box(xc, xb, conn_y1 + clr, conn_y1 + 1.5 + clr, z_m0 - eps, z_m0 + conn_d);
             }
         }
-        // Löcher für Gewindeeinsätze
         for (p = boss_pos) translate([p[0], p[1], z_m1 - insert_depth]) cylinder(d = insert_d, h = insert_depth + 1);
-        // Vorbohrungen Platine (M2.5 schneidend)
         for (p = pcb_holes) translate([p[0], p[1], z_m0 - 1.5]) cylinder(d = 2.2, h = standoff_h + 2);
-        // Schraube von unten für den USB-Halter (M3 Senkkopf)
-        translate([port_x, -floor_h - eps, (carrier_z0 + pocket_d) / 2 + 1]) rotate([-90, 0, 0]) {
-            cylinder(d = 3.4, h = floor_t + 1);
-            cylinder(d1 = 6.4, d2 = 3.4, h = 1.6);
-        }
+        // Gewindeeinsätze für die Frontblende (von vorne in den Boden)
+        for (p = panel_screws) translate([p[0], p[1], -eps]) cylinder(d = insert_d, h = insert_depth);
     }
 }
 module body() intersection() { body_raw(); box(-500, 500, -500, 500, -500, z_m1); }
@@ -262,98 +237,159 @@ module cover() {
     difference() {
         union() {
             intersection() { shell_module(); box(-500, 500, -500, 500, z_m1, 500); }
-            // Zentrier-Rand, greift ins Fach
             difference() {
                 box(-pocket_w / 2 + clr, pocket_w / 2 - clr, y_in0 + clr, module_top - top_t - clr, z_m1 - 2, z_m1 + eps);
                 box(-pocket_w / 2 + 1.8, pocket_w / 2 - 1.8, y_in0 + 1.8, module_top - top_t - 1.8, z_m1 - 3, z_m1 + 1);
                 for (p = boss_pos) translate([p[0], p[1], z_m1 - 3]) cylinder(d = boss_d + 1, h = 4);
-                box(port_x - 8, port_x + 8, y_in0, y_in0 + 3, z_m1 - 3, z_m1 + 1);   // Kabel
+                box(port_x - 8, port_x + 8, y_in0, y_in0 + 3, z_m1 - 3, z_m1 + 1);
                 for (s = [-1, 1]) box(s * (cart_w / 2), s * (cart_w / 2 + 3), conn_y1 - 1, 500, z_m1 - 3, z_m1 + 1);
             }
-            // drückt den Modulschacht in seinen Halter
             box(-conn_w / 2 + 4, conn_w / 2 - 4, conn_y0 + 2, conn_y1 - 2, z_m0 + conn_d + clr, z_m1 + eps);
-            // stützen das Spielmodul von hinten (neben dem Fenster)
             for (s = [-1, 1])
                 box(s * (win_x + 0.5), s * (cart_w / 2 - 0.5), conn_y1 + 2, module_top - top_t - clr,
                     cart_zc + cart_t / 2 + 0.4, z_m1 + eps);
         }
-        // Schraublöcher mit Senkung
         for (p = boss_pos) translate([p[0], p[1], z_m1 - 5]) {
             cylinder(d = 3.4, h = 20);
             translate([0, 0, 5 + cover_t - 1.8]) cylinder(d1 = 3.4, d2 = 6.6, h = 1.8 + eps);
         }
-        // Sichtfenster aufs Modul-Etikett
         hull() for (x = [-win_x + 3, win_x - 3], y = [conn_y1 + 6, module_top - top_t - 4])
             translate([x, y, z_m1 - 10]) cylinder(r = 3, h = 20);
-        // Lüftungsschlitze (schräg) unten rechts über dem Pico
         for (i = [0 : 5]) translate([12 + i * 4.5, pcb_y0 + 8, z_m1 - 1]) rotate([0, 0, -30])
             hull() for (y = [0, 22]) translate([0, y, 0]) cylinder(d = 2, h = 10);
     }
 }
 
-// ---------- Seiten-Einsatz (rechts; links = gespiegelt) ----------
-module shim_right() {
-    H = sleeve_h - 0.5;
-    xw = pocket_w / 2;                  // Wandfläche
-    reach = side_st + spring_pre - base_t;
-    spring = shim_style == "spring" || (shim_style == "auto" && reach >= leaf_t + 0.8);
-    union() {
-        // Zunge in der Nut
-        translate([xw - eps, 0, pocket_d / 2]) rotate([-90, 0, 0]) linear_extrude(H)
-            rotate(-90) dovetail2d(groove_a - 2 * clr, groove_b - 2 * clr, groove_d - clr + eps);
-        if (spring) {
-            box(xw - base_t, xw, 0, H, clr, pocket_d - clr);
-            translate([xw - base_t + eps, 0, 0.8]) mirror([1, 0, 0]) linear_extrude(pocket_d - 1.6) leaf2d(reach, H, leaf_n, leaf_t);
-        } else if (side_st > clr) {
-            box(xw - side_st + clr / 2, xw, 0, H, clr, pocket_d - clr);
+// ---------- Federlippe (universell, 4x) ----------
+// Lokale Lage: x = in die Tasche hinein (+) bzw. in die Wand (-), y = Höhe,
+// z = quer. Oben ein Halteblock (Schwalbenschwanz), darunter eine schräge
+// Federzunge, die sich beim Einschieben des Handys flach in die Aussparung legt.
+module spring_local() {
+    rb = spring_recess - clr;
+    // Halteblock
+    translate([0, spring_stop + clr, 0]) rotate([-90, 0, 0]) linear_extrude(spring_block - clr)
+        polygon([[0, -spring_w / 2], [0, spring_w / 2], [-rb, spring_w / 2 + rb / (spring_recess + clr)],
+                 [-rb, -spring_w / 2 - rb / (spring_recess + clr)]]);
+    // Federzunge
+    translate([0, 0, -(spring_w - 1) / 2]) linear_extrude(spring_w - 1) {
+        hull() {
+            translate([-rb + spring_t / 2, spring_stop + 2]) circle(d = spring_t);
+            translate([-rb + spring_t / 2, spring_stop - 2]) circle(d = spring_t);
+            translate([spring_reach - spring_t / 2, 3]) circle(d = spring_t);
         }
-        // Lippe vorne über dem Handyrand
-        box(xw - max(side_st, base_t) - shim_lip, xw, lip_bottom + clr, H, -front_t + 0.1, 0);
-        box(xw - base_t, xw, lip_bottom + clr, H, -front_t + 0.1, pocket_d - clr);
+        polygon([[-rb, spring_stop + clr], [0, spring_stop + clr], [-rb, spring_stop - 5]]);
     }
 }
-module shim_left() mirror([1, 0, 0]) shim_right();
+// Einbaulage seitlich (s = ±1) bzw. hinten (bei x)
+module spring_side(s) translate([s * pocket_w / 2, 0, pocket_d / 2])
+    multmatrix([[-s, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]]) spring_local();
+module spring_back(x) translate([x, 0, pocket_d])
+    multmatrix([[0, 0, 1, 0], [0, 1, 0, 0], [-1, 0, 0, 0], [0, 0, 0, 1]]) spring_local();
 
-// ---------- Rücken-Feder (eine von zwei, bei x = +back_groove_x) ----------
-module back_shim(x = back_groove_x) {
-    H = module_top - top_t - 2;
-    w = 14;
-    reach = back_st + spring_pre - base_t;
-    if (back_st >= base_t + 0.3) {
-        union() {
-            translate([x, 0, pocket_d - eps]) rotate([-90, 0, 0]) linear_extrude(H)
-                rotate(180) dovetail2d(groove_a - 2 * clr, groove_b - 2 * clr, groove_d - clr + eps);
-            box(x - w / 2, x + w / 2, 0, H, pocket_d - base_t, pocket_d);
-            if (reach >= leaf_t + 0.8)
-                multmatrix([[0, 0, 1, x - w / 2 + 1], [0, 1, 0, 0], [-1, 0, 0, pocket_d - base_t + eps], [0, 0, 0, 1]])
-                    linear_extrude(w - 2) leaf2d(reach, H, 3, leaf_t);
-            else
-                box(x - w / 2, x + w / 2, 0, H, pocket_d - back_st + clr, pocket_d);
-        }
-    } else echo("Kein Rücken-Einsatz nötig (Handy füllt die Tasche aus).");
+// ---------- Frontblende mit Tasten ----------
+// Alle Tasten hängen federnd an der Blende (ein Druckteil, keine Stützen):
+// A, B, Start, Select an einer dünnen Gelenkzunge; das Steuerkreuz kippt
+// über einen Zapfen in der Mitte und hängt an vier diagonalen Stegen.
+key_back = -key_travel + case_lip;      // Rückseite der Tasten (z)
+
+function key_e(shape) = shape[0] == "circle" ? shape[1] / 2 : shape[1] / 2;
+module key_cap2d(shape) {
+    if (shape[0] == "circle") circle(d = shape[1]);
+    else hull() for (y = [-1, 1] * (shape[2] / 2 - shape[1] / 2)) translate([0, y]) circle(d = shape[1]);
 }
-
-// ---------- Halter für den USB-C-Stecker ----------
-module usb_carrier() {
-    y_top = 0 + plug_raise;
+tongue_len = 2.5; hinge_len = 3; hinge_w = 4;
+module key_body2d(shape) { key_cap2d(shape); translate([0, -hinge_w / 2]) square([key_e(shape) + tongue_len, hinge_w]); }
+module key_hinge2d(shape) translate([key_e(shape) + tongue_len, -hinge_w / 2]) square([hinge_len, hinge_w]);
+module key_slit2d(shape) {
     difference() {
-        box(port_x - carrier_w / 2 + clr, port_x + carrier_w / 2 - clr, y_in0, 0, carrier_z0 + clr, pocket_d - clr);
-        // Aussparung für das Steckergehäuse (oben und hinten offen)
-        box(port_x - ovm_w / 2 - 0.2, port_x + ovm_w / 2 + 0.2, y_top - ovm_h - 0.2, 5,
-            PZ - ovm_front - 0.2, 50);
-        // Gewinde-Loch für die Schraube von unten (M3 schneidend)
-        translate([port_x, y_in0 - 1, (carrier_z0 + pocket_d) / 2 + 1]) rotate([-90, 0, 0]) cylinder(d = 2.6, h = 5);
+        offset(r = slit) union() { key_body2d(shape); key_hinge2d(shape); }
+        key_body2d(shape); key_hinge2d(shape);
+        translate([key_e(shape) + tongue_len + hinge_len, -50]) square(100);
     }
+}
+// Steuerkreuz
+dp_aw = 8; dp_R = dpad_arm + dp_aw / 2 + 0.3; dp_c = 11; dp_beam = 1.6;
+module dpad2d() for (a = [0, 90]) rotate(a) square([2 * dp_R, dp_aw], center = true);
+module dpad_beams2d() for (a = [45, 135, 225, 315]) rotate(a) translate([0, -dp_beam / 2]) square([dp_c * 1.414 + 2, dp_beam]);
+module dpad_full2d() {
+    m = dp_aw / 2 + slit; sq = dp_c - m;
+    offset(r = slit) dpad2d();
+    for (sx = [-1, 1], sy = [-1, 1]) translate([sx * (m + sq / 2), sy * (m + sq / 2)])
+        offset(r = 1) offset(delta = -1) square(sq, center = true);
+}
+module dpad_hole2d() difference() { dpad_full2d(); dpad2d(); dpad_beams2d(); }
+
+// Von vorne gesehen zeigt +X nach links, deshalb wird die App-Position gespiegelt (-x).
+// Tasten: [x, y, Gelenk-Richtung, Form, Text, Text-Position]
+keys = [
+    [-a_x, 0, -90, ["circle", ab_d], "A", [0, ab_d / 2 + 3]],
+    [-b_x, 0, -90, ["circle", ab_d], "B", [0, ab_d / 2 + 3]],
+    [-pill_x, select_dy, 90, ["rect", pill_h, pill_w], "SELECT", [0, pill_h / 2 + tongue_len + hinge_len + 2.8]],
+    [-pill_x, 0, -90, ["rect", pill_h, pill_w], "START", [0, -(pill_h / 2 + tongue_len + hinge_len + 2.8)]],
+];
+module at_key(k) translate([k[0], ctrl_y + k[1]]) rotate(k[2]) children();
+
+module front_panel() {
+    xw = pocket_w / 2 + panel_groove - 0.1;
+    difference() {
+        union() {
+            box(-xw, xw, -floor_h + 0.2, sleeve_h - 0.3, -panel_t, 0);
+            if (key_back > 0) {   // Schutzhülle mit Rand: Tasten nach hinten verlängern
+                for (k = keys) linear_extrude(key_back) at_key(k) key_cap2d(k[3]);
+                translate([-dpad_x, ctrl_y]) linear_extrude(key_back)
+                    for (a = [0 : 90 : 270]) rotate(a) translate([dpad_arm, 0]) square(dp_aw - 1, center = true);
+            }
+        }
+        // Zungen-Tasten: Schlitz, dünnes Gelenk, Rückseite zurückgesetzt
+        for (k = keys) {
+            translate([0, 0, -10]) linear_extrude(20) at_key(k) key_slit2d(k[3]);
+            translate([0, 0, -panel_t + hinge_t]) linear_extrude(10) at_key(k) key_hinge2d(k[3]);
+            if (key_back < 0) translate([0, 0, key_back]) linear_extrude(10) at_key(k) key_body2d(k[3]);
+        }
+        // Steuerkreuz
+        translate([-dpad_x, ctrl_y, 0]) {
+            translate([0, 0, -10]) linear_extrude(20) dpad_hole2d();
+            translate([0, 0, -panel_t + hinge_t]) linear_extrude(10)
+                difference() { intersection() { dpad_beams2d(); dpad_full2d(); } dpad2d(); }
+            if (key_back < 0) translate([0, 0, key_back]) linear_extrude(10) dpad2d();
+        }
+        // Beschriftung (0.6 mm tief, von vorne lesbar)
+        for (k = keys) translate([k[0] + k[5][0], ctrl_y + k[1] + k[5][1], -panel_t - eps])
+            linear_extrude(0.6) mirror([1, 0, 0])
+                text(k[4], size = len(k[4]) > 1 ? 2.2 : 3.2, font = "Liberation Sans:style=Bold",
+                     halign = "center", valign = "center");
+        // Schrauben unten (M3 Senkkopf)
+        for (p = panel_screws) translate([p[0], p[1], -panel_t - eps]) {
+            cylinder(d = 3.4, h = 10);
+            cylinder(d1 = 6.6, d2 = 3.4, h = 1.8);
+        }
+        // Griffmulde oben zum Herausziehen
+        translate([0, sleeve_h - 0.3, -panel_t - eps]) scale([1, 0.5, 1]) cylinder(d = 16, h = 1);
+    }
+    // Kippzapfen in der Mitte des Steuerkreuzes (berührt das Display, nicht leitend)
+    translate([-dpad_x, ctrl_y, key_back - eps]) cylinder(d1 = 3, d2 = 2, h = case_lip - key_back + eps);
 }
 
 // ---------- Dummies für die Vorschau ----------
-module phone_dummy() color("#2b2d31", 0.95) {
-    x0 = -phone_w / 2; r = 6;
-    hull() for (x = [x0 + r, -x0 - r], y = [r, phone_l - r]) translate([x, y, 0]) cylinder(r = r, h = phone_t);
+module phone_dummy() {
+    color("#26282d") {
+        x0 = -phone_w / 2; r = 7;
+        hull() for (x = [x0 + r, -x0 - r], y = [r, phone_l - r]) translate([x, y, 0.4]) cylinder(r = r, h = phone_t - 0.4);
+        hull() for (x = [x0 + r, -x0 - r], y = [r, phone_l - r]) translate([x, y, 0]) cylinder(r = r - 0.4, h = 1);
+    }
+    color("#0b0c10") translate([-phone_w / 2 + 1.5, 5.5, -0.02]) cube([phone_w - 3, phone_l - 10, 0.05]);
+    color("#9bbc0f") translate([-31.9, 84, -0.05]) cube([63.8, 57.4, 0.05]);
+    color("#306230") translate([-12, 100, -0.07]) cube([24, 20, 0.05]);
 }
-module screen_dummy() color("#4a7fb5") translate([-phone_w / 2 + 2, 6, -0.05]) cube([phone_w - 4, phone_l - 12, 0.1]);
-module cart_dummy() color("#9a9a9a") {
-    difference() {
+module cable_dummy() color("#222") {
+    // gewinkelter USB-C-Stecker steckt von unten im Handy, Kabel läuft nach hinten ins Fach
+    translate([port_x - 6, -7, phone_t / 2 - 3]) cube([12, 7, 12]);
+    translate([port_x - 4.2, -0.5, phone_t / 2 - 1.3]) cube([8.4, 1, 2.6]);
+    hull() { translate([port_x, -4, phone_t / 2 + 8]) sphere(d = 4); translate([port_x, -5, z_m0 + 3]) sphere(d = 4); }
+    hull() { translate([port_x, -5, z_m0 + 3]) sphere(d = 4); translate([port_x, -5, z_m0 + 7]) sphere(d = 4); }
+}
+module cart_dummy() {
+    color("#9a9a9a") difference() {
         translate([-cart_w / 2, cart_y0, cart_zc - cart_t / 2]) cube([cart_w, cart_l, cart_t]);
         translate([-cart_w / 2 + 6, cart_y0 + 25, cart_zc + cart_t / 2 - 0.4]) cube([cart_w - 12, 35, 1]);
     }
@@ -361,31 +397,41 @@ module cart_dummy() color("#9a9a9a") {
 }
 module pcb_dummy() {
     color("#2e7d32") translate([-pcb_w / 2, pcb_y0, z_m0 + standoff_h]) cube([pcb_w, pcb_h, 1.6]);
-    color("#1b5e20") translate([-10.5, pcb_y0 - 1, z_m0 + standoff_h + 1.6 + 2.5]) cube([21, 51, 1]);  // Pico 2
-    color("#222") for (i = [0, 1]) translate([14 + i * 10, pcb_y0 + 15, z_m0 + standoff_h + 1.6]) cube([7.6, 20, 4]); // 74HC595
+    color("#1b5e20") translate([-10.5, pcb_y0 - 1, z_m0 + standoff_h + 1.6 + 2.5]) cube([21, 51, 1]);
+    color("#222") for (i = [0, 1]) translate([14 + i * 10, pcb_y0 + 15, z_m0 + standoff_h + 1.6]) cube([7.6, 20, 4]);
 }
 module conn_dummy() color("#333") translate([-conn_w / 2, conn_y0, z_m0]) cube([conn_w, conn_h, conn_d]);
+module copper_dummy() color("#c87533") translate([0, 0, -panel_t - 0.06]) linear_extrude(0.05) {
+    for (k = keys) at_key(k) offset(delta = -0.6) key_cap2d(k[3]);
+    translate([-dpad_x, ctrl_y]) offset(delta = -0.8) dpad2d();
+}
 
-// ---------- Farben / Zusammenbau ----------
-C_BODY = "#c9c4b8"; C_COVER = "#b9b3a6"; C_SHIM = "#7a4fd6"; C_USB = "#d64f6b";
+// ---------- Zusammenbau ----------
+C_BODY = "#c9c4b8"; C_COVER = "#b9b3a6"; C_FRONT = "#5b4a9e"; C_SPRING = "#e0a030";
+
+// Schnitt für die Vorschau: alles oberhalb von cut_y weglassen (0 = kein Schnitt)
+cut_y = 0;
+module cut() if (cut_y > 0) intersection() { children(); box(-500, 500, -500, cut_y, -500, 500); } else children();
 
 module assembly(ex = 0, with_cover = true) {
-    color(C_BODY) body();
-    if (with_cover) color(C_COVER) translate([0, 0, ex * 1.6]) cover();
-    color(C_SHIM) { translate([ex * 0.8, 0, 0]) shim_right(); translate([-ex * 0.8, 0, 0]) shim_left(); }
-    color(C_SHIM) { back_shim(back_groove_x); back_shim(-back_groove_x); }
-    color(C_USB) translate([0, -ex * 0.8, 0]) usb_carrier();
-    translate([0, ex * 0.6, -ex * 1.6]) { phone_dummy(); screen_dummy(); }
-    translate([0, ex * 1.2, ex * 1.6]) cart_dummy();
-    translate([0, 0, ex * 1.2]) { pcb_dummy(); conn_dummy(); }
+    color(C_BODY) cut() body();
+    if (with_cover) color(C_COVER) translate([0, 0, ex * 1.6]) cut() cover();
+    translate([0, ex * 0.3, -ex * 2.4]) { color(C_FRONT) cut() front_panel(); cut() copper_dummy(); }
+    color(C_SPRING) cut() {
+        for (s = [-1, 1]) translate([s * ex * 0.8, ex * 1.2, 0]) spring_side(s);
+        for (s = [-1, 1]) translate([0, ex * 1.2, 0]) spring_back(s * back_spring_x);
+    }
+    translate([0, ex * 3.2, -ex * 1.2]) cut() phone_dummy();
+    if (ex == 0) cut() cable_dummy();
+    translate([0, ex * 1.2, ex * 1.6]) cut() cart_dummy();
+    translate([0, 0, ex * 1.0]) cut() { pcb_dummy(); conn_dummy(); }
 }
 
 // ---------- Druck-Ausrichtung ----------
-module print_body()    translate([0, 0, floor_h]) rotate([90, 0, 0]) body();               // stehend, ohne Stützen
-module print_cover()   translate([0, 0, z_m1 + cover_t]) rotate([180, 0, 0]) cover();     // Außenseite unten
-module print_shim(l)   translate([0, 0, front_t - 0.1]) if (l) shim_left(); else shim_right();   // Federprofil liegt flach
-module print_back()    translate([0, 0, -(back_groove_x - 7)]) rotate([0, -90, 0]) back_shim(back_groove_x);
-module print_usb()     translate([0, 0, -y_in0]) rotate([90, 0, 0]) usb_carrier();
+module print_body()   translate([0, 0, floor_h]) rotate([90, 0, 0]) body();             // stehend
+module print_cover()  translate([0, 0, z_m1 + cover_t]) rotate([180, 0, 0]) cover();   // Außenseite unten
+module print_front()  translate([0, 0, panel_t]) front_panel();                         // Vorderseite unten
+module print_spring() translate([0, 0, spring_w / 2 + (spring_recess - clr) / (spring_recess + clr)]) spring_local();                // Federprofil liegt flach
 module print_slot_test()
     translate([0, 0, -(z_m0 - back_wall)]) intersection() {
         body();
@@ -393,12 +439,11 @@ module print_slot_test()
     }
 
 if (part == "assembly") rotate([90, 0, 0]) assembly(0);
+else if (part == "section") rotate([90, 0, 0]) assembly(0);
 else if (part == "open") rotate([90, 0, 0]) assembly(0, false);
 else if (part == "exploded") rotate([90, 0, 0]) assembly(25);
 else if (part == "body") print_body();
 else if (part == "cover") print_cover();
-else if (part == "shim_left") print_shim(true);
-else if (part == "shim_right") print_shim(false);
-else if (part == "back_shim") print_back();
-else if (part == "usb_carrier") print_usb();
+else if (part == "front") print_front();
+else if (part == "spring") print_spring();
 else if (part == "slot_test") print_slot_test();
