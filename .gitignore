@@ -11,3 +11,5 @@
 *.zip
 node_modules/
 .DS_Store
+firmware/dumper/test/test_cart
+firmware/dumper/build/

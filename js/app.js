@@ -5,6 +5,7 @@ import * as db from './db.js';
 import { createInput, KEYBOARD_HELP } from './input.js';
 import { handheldCore } from './cores/handheld.js';
 import { cubeCore } from './cores/cube.js';
+import { CartReader, isSupported as cartReaderSupported } from './cartreader.js';
 
 const CONSOLES = {
   hh: { core: handheldCore, label: 'Handheld', theme: 'thumb-hh', bootClass: 'hh', color: '#b8e05a', extensions: '.gb,.gbc', desc: 'Klassische Handheld-Spiele, inkl. Farbversion.' },
@@ -177,6 +178,7 @@ async function renderLibrary(consoleId) {
         <h1 style="margin:0">${esc(c.label)}</h1>
       </div>
       <div class="right">
+        ${consoleId === 'hh' ? '<button class="btn" id="cart">Modul lesen</button>' : ''}
         <button class="btn primary" id="add" ${c.core.available ? '' : 'disabled'}>+ ROM hinzufügen</button>
         <input type="file" id="file" accept="${c.extensions}" multiple hidden>
       </div>
@@ -195,6 +197,8 @@ async function renderLibrary(consoleId) {
   document.getElementById('back').onclick = () => go('#/');
   const fileInput = document.getElementById('file');
   document.getElementById('add').onclick = () => fileInput.click();
+  const cartBtn = document.getElementById('cart');
+  if (cartBtn) cartBtn.onclick = () => openCartReader(consoleId);
   fileInput.onchange = () => importFiles(consoleId, fileInput.files);
 
   const list = document.getElementById('list');
@@ -275,6 +279,254 @@ async function removeRom(consoleId, id) {
   await db.deleteRom(id);
   toast('Entfernt');
   renderLibrary(consoleId);
+}
+
+// ---------- Modul lesen (Pico-Modul-Leser per USB) ----------
+
+let cartReader = null; // offene Verbindung, bleibt bestehen, solange der Leser steckt
+
+function cartFileName(info) {
+  const base = (info.title || 'Modul').replace(/[^\p{L}\p{N}]+/gu, '_').replace(/^_+|_+$/g, '') || 'Modul';
+  return `${base}.${info.cgb & 0x80 ? 'gbc' : 'gb'}`;
+}
+
+// Sucht ein Spiel in der Bibliothek, das zum Modul passt (Titel und Prüfsumme aus dem Header)
+async function findRomForCart(consoleId, info) {
+  for (const meta of await db.listRoms(consoleId)) {
+    const rom = await db.getRom(meta.id);
+    const b = rom?.bytes;
+    if (!b || b.length < 0x150) continue;
+    const sum = (b[0x14e] << 8) | b[0x14f];
+    if (sum === info.globalChecksum && db.readHeaderTitle(b) === (info.title || null)) return rom;
+  }
+  return null;
+}
+
+const sameBytes = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
+
+async function openCartReader(consoleId) {
+  const el = sheet(`
+    <h2>Modul lesen</h2>
+    <div id="cr-body"></div>
+    <div class="row"><button class="btn ghost" id="cr-close">Schließen</button></div>
+  `);
+  const body = el.querySelector('#cr-body');
+  let busy = false;
+  const isOpen = () => document.body.contains(body);
+  overlay.onclick = (e) => {
+    if (e.target !== overlay || busy) return;
+    closeSheet();
+    renderLibrary(consoleId);
+  };
+  el.querySelector('#cr-close').onclick = () => {
+    if (busy) return toast('Bitte warten, bis der Vorgang fertig ist');
+    closeSheet();
+    renderLibrary(consoleId);
+  };
+
+  const progress = (label) => {
+    body.innerHTML = `
+      <p>${esc(label)}</p>
+      <div class="progress"><div class="bar" id="cr-bar"></div></div>
+      <p class="muted" id="cr-pct">0 %</p>`;
+    const bar = body.querySelector('#cr-bar');
+    const pct = body.querySelector('#cr-pct');
+    return (done, total) => {
+      const p = total ? Math.floor((done / total) * 100) : 0;
+      bar.style.width = p + '%';
+      pct.textContent = `${p} % · ${fmtSize(done)} von ${fmtSize(total)}`;
+    };
+  };
+
+  const fail = (err) => {
+    console.error(err);
+    body.innerHTML = `<div class="notice error">${esc(err.message || err)}</div>
+      <div class="row"><button class="btn primary" id="cr-retry">Nochmal</button></div>`;
+    body.querySelector('#cr-retry').onclick = showCart;
+  };
+
+  // Ablauf mit Sperre, damit niemand das Fenster mitten im Lesen schließt
+  const task = async (fn) => {
+    busy = true;
+    try {
+      await fn();
+    } catch (err) {
+      if (isOpen()) fail(err);
+    } finally {
+      busy = false;
+    }
+  };
+
+  function showConnect() {
+    if (!cartReaderSupported()) {
+      body.innerHTML = `<div class="notice">Dieser Browser kann nicht auf USB-Geräte zugreifen. Bitte RetroBase in Chrome öffnen (Android oder Computer).</div>`;
+      return;
+    }
+    body.innerHTML = `
+      <p>Steck den Modul-Leser (Pico mit Spielmodul) per USB an und tippe auf <b>Verbinden</b>.
+      Der Browser fragt dann, ob RetroBase auf das Gerät zugreifen darf.</p>
+      <div class="row"><button class="btn primary" id="cr-connect">Verbinden</button></div>`;
+    body.querySelector('#cr-connect').onclick = () =>
+      task(async () => {
+        body.querySelector('#cr-connect').disabled = true;
+        try {
+          cartReader = await CartReader.connect();
+        } catch (err) {
+          cartReader = null;
+          // Abbruch in der Geräteauswahl ist kein Fehler
+          if (err?.name === 'NotFoundError') return showConnect();
+          throw err;
+        }
+        cartReader.onDisconnect = () => {
+          cartReader = null;
+          toast('Modul-Leser getrennt');
+          if (isOpen() && !busy) showConnect();
+        };
+        await showCart();
+      });
+  }
+
+  async function showCart() {
+    if (!cartReader) return showConnect();
+    body.innerHTML = '<p class="muted">Modul wird erkannt …</p>';
+    let info;
+    try {
+      info = await cartReader.info();
+    } catch (err) {
+      return fail(err);
+    }
+    if (!info.logo) {
+      body.innerHTML = `
+        <div class="notice error">Kein Modul erkannt. Steckt das Modul richtig im Schacht?</div>
+        <div class="row">
+          <button class="btn primary" id="cr-again">Nochmal</button>
+          <button class="btn" id="cr-test">Verdrahtung prüfen</button>
+        </div>
+        <pre class="cr-log" id="cr-log" hidden></pre>`;
+      body.querySelector('#cr-again').onclick = showCart;
+      body.querySelector('#cr-test').onclick = () =>
+        task(async () => {
+          const log = body.querySelector('#cr-log');
+          log.hidden = false;
+          log.textContent = 'Prüfe …';
+          const res = await cartReader.test();
+          log.textContent = res.lines.join('\n');
+        });
+      return;
+    }
+
+    const local = await findRomForCart(consoleId, info);
+    const hasSave = info.ram > 0;
+    body.innerHTML = `
+      <div class="slot">
+        <div class="t">${esc(info.title || 'Unbekanntes Spiel')}</div>
+        <div class="m">${esc(info.mapper)} · Spiel ${fmtSize(info.rom)} · ${hasSave ? `Spielstand ${fmtSize(info.ram)}${info.battery ? ' mit Batterie' : ''}` : 'kein Spielstand-Speicher'}</div>
+        <div class="m">${local ? 'Schon in deiner Bibliothek' : 'Noch nicht in deiner Bibliothek'}</div>
+      </div>
+      <div class="row" style="margin-top:10px">
+        ${local ? '<button class="btn primary" id="cr-play">Spielen</button>' : '<button class="btn primary" id="cr-dump">Spiel einlesen</button>'}
+        ${local && hasSave ? '<button class="btn" id="cr-pull">Spielstand vom Modul holen</button>' : ''}
+        ${local && hasSave ? '<button class="btn" id="cr-push">Spielstand aufs Modul schreiben</button>' : ''}
+        ${local ? '<button class="btn" id="cr-dump">Spiel neu einlesen</button>' : ''}
+      </div>
+      <p class="muted">Firmware ${esc(cartReader.firmware)} · Spielstände bleiben auf dem Modul, bis du sie ausdrücklich zurückschreibst.</p>`;
+
+    const playBtn = body.querySelector('#cr-play');
+    if (playBtn) playBtn.onclick = () => {
+      closeSheet();
+      go(`#/play/${local.id}`);
+    };
+    body.querySelector('#cr-dump').onclick = () => task(() => dumpGame(info));
+    const pull = body.querySelector('#cr-pull');
+    if (pull) pull.onclick = () => task(() => pullSave(local).then((msg) => done(local, msg)));
+    const push = body.querySelector('#cr-push');
+    if (push) push.onclick = () => task(() => pushSave(local, info));
+  }
+
+  async function dumpGame(info, force = false) {
+    const { bytes, checksumOk } = await cartReader.readRom(progress(`„${info.title}“ wird gelesen …`));
+    if (checksumOk === false && !force) {
+      body.innerHTML = `
+        <div class="notice error">Die Prüfsumme des Spiels stimmt nicht. Meist war ein Kontakt kurz weg.
+        Modul einmal neu einstecken und nochmal lesen. Manche Nachbau-Module haben aber auch eine falsche Prüfsumme.</div>
+        <div class="row">
+          <button class="btn primary" id="cr-again">Nochmal lesen</button>
+          <button class="btn" id="cr-keep">Trotzdem übernehmen</button>
+        </div>`;
+      body.querySelector('#cr-again').onclick = () => task(() => dumpGame(info));
+      body.querySelector('#cr-keep').onclick = () => task(() => storeGame(info, bytes));
+      return;
+    }
+    await storeGame(info, bytes);
+  }
+
+  async function storeGame(info, bytes) {
+    const id = await db.hashBytes(bytes);
+    let rom = await db.getRom(id);
+    if (!rom) {
+      rom = {
+        id,
+        console: consoleId,
+        title: db.readHeaderTitle(bytes) || info.title || 'Modul',
+        fileName: cartFileName(info),
+        size: bytes.length,
+        bytes,
+        addedAt: Date.now(),
+        lastPlayed: 0,
+        source: 'cart',
+      };
+      await db.putRom(rom);
+    }
+    let msg = `„${rom.title}“ ist in deiner Bibliothek.`;
+    if (info.ram > 0) msg += ' ' + (await pullSave(rom));
+    done(rom, msg);
+  }
+
+  // Spielstand vom Modul aufs Handy. Fragt nach, bevor ein anderer Spielstand ersetzt wird.
+  async function pullSave(rom) {
+    const { bytes } = await cartReader.readRam(progress('Spielstand wird gelesen …'));
+    const current = await db.getSave(rom.id);
+    if (current && sameBytes(current.subarray(0, bytes.length), bytes)) return 'Der Spielstand ist schon auf dem neuesten Stand.';
+    if (current && !confirm('Auf diesem Handy gibt es schon einen Spielstand für dieses Spiel. Durch den Spielstand vom Modul ersetzen?')) {
+      return 'Der Spielstand auf dem Handy wurde behalten.';
+    }
+    await db.putSave(rom.id, bytes);
+    return 'Der Spielstand vom Modul wurde übernommen.';
+  }
+
+  async function pushSave(rom, info) {
+    const save = await db.getSave(rom.id);
+    if (!save) throw new Error('Auf diesem Handy gibt es noch keinen Spielstand für dieses Spiel.');
+    if (save.length < info.ram) throw new Error('Der Spielstand auf dem Handy passt nicht zu diesem Modul.');
+    if (!confirm('Den Spielstand auf dem Modul mit dem vom Handy überschreiben? Der bisherige Stand des Moduls wird vorher auf dem Handy gesichert.')) return;
+    // Bisherigen Modul-Spielstand sichern, falls etwas schiefgeht
+    const old = await cartReader.readRam(progress('Spielstand vom Modul wird gesichert …'));
+    await db.putSave(`${rom.id}#modul-backup`, old.bytes);
+    await cartReader.writeRam(save.subarray(0, info.ram), progress('Spielstand wird aufs Modul geschrieben …'));
+    // Gegenprobe: zurücklesen und vergleichen
+    const check = await cartReader.readRam(progress('Spielstand wird geprüft …'));
+    const expected = save.subarray(0, info.ram);
+    const ok = info.mapper === 'MBC2' ? check.bytes.every((v, i) => (v & 0x0f) === (expected[i] & 0x0f)) : sameBytes(check.bytes, expected);
+    if (!ok) throw new Error('Der Spielstand auf dem Modul weicht nach dem Schreiben ab. Die alte Version liegt als Sicherung auf dem Handy.');
+    done(rom, 'Der Spielstand ist jetzt auf dem Modul.');
+  }
+
+  function done(rom, msg) {
+    body.innerHTML = `
+      <div class="notice ok">${esc(msg)}</div>
+      <div class="row">
+        <button class="btn primary" id="cr-play">Jetzt spielen</button>
+        <button class="btn" id="cr-back">Zurück zum Modul</button>
+      </div>`;
+    body.querySelector('#cr-play').onclick = () => {
+      closeSheet();
+      go(`#/play/${rom.id}`);
+    };
+    body.querySelector('#cr-back').onclick = showCart;
+  }
+
+  if (cartReader) await showCart();
+  else showConnect();
 }
 
 // ---------- Spielansicht ----------

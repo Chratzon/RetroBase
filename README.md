@@ -8,6 +8,7 @@ Eine PWA (Progressive Web App) als Retro-Emulator. Läuft im Browser auf Smartph
 
 - Startscreen mit Konsolenauswahl und kurzer Startanimation pro Konsole
 - ROMs lokal hinzufügen (Datei-Dialog, mehrere Dateien auf einmal), gespeichert in IndexedDB
+- Modul lesen: echte Spielmodule über den Pico-Modul-Leser (`firmware/dumper`) per USB einlesen, inkl. Spielstand (Chrome, Android über WebUSB)
 - Schnellwechsel zwischen Spielen direkt aus dem laufenden Spiel
 - Steuerung über:
   - On-Screen-Tasten (Maus und Touch)
@@ -37,6 +38,8 @@ sw.js                   Service Worker (App-Shell offline)
 js/app.js               Routing, Startscreen, Bibliothek, Spielansicht, Menüs
 js/db.js                IndexedDB: ROMs und Spielstände
 js/input.js             Eingabe: Tastatur, On-Screen-Tasten, Gamepad
+js/cartreader.js        Modul-Leser: USB-Verbindung zum Pico (Web Serial / WebUSB)
+firmware/dumper/        Firmware für den Pico 2 (Modul-Leser)
 js/cores/handheld.js    Handheld-Core (Adapter um mGBA)
 js/cores/cube.js         Cube-Platzhalter
 vendor/mgba/           Vendored mGBA 2.5.1 (MPL-2.0, siehe LICENSE)

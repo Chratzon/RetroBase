@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.3.0
+
+- Modul lesen: Spielmodule über den Pico-Modul-Leser (firmware/dumper) per USB einlesen. Am Computer über Web Serial, auf Android über WebUSB
+- Der Spielstand des Moduls wird beim Einlesen mit übernommen. Vor dem Ersetzen eines vorhandenen Spielstands fragt die App nach
+- Spielstand vom Handy aufs Modul zurückschreiben, mit Sicherung des alten Modul-Spielstands und Gegenprobe
+- „Verdrahtung prüfen“ zeigt den Test der Firmware direkt in der App
+
 ## v0.2.0
 
 - Game-Boy-Core ausgetauscht: mGBA 2.5.1 (MPL-2.0) statt WasmBoy. WasmBoy ist entfernt.
