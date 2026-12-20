@@ -16,6 +16,7 @@
 //   WRITERAM <n>       -> READY, host sends n bytes, OK crc32=<hex>
 //   READ <hex> [len]   -> hex dump lines, OK
 //   TEST               -> wiring diagnostics (German), OK or ERR
+//   PIN <sig>|AUS      -> hold one line active for multimeter checks, OK
 //   HELP               -> command list (German), OK
 //   BOOTSEL            -> OK, then reboots into the UF2 bootloader
 //
@@ -35,7 +36,7 @@
 #include "cart.h"
 #include "crc32.h"
 
-#define FW_VERSION "1.0.0"
+#define FW_VERSION "1.1.0"
 #define USB_TIMEOUT_US (3 * 1000 * 1000)
 
 #ifdef PICO_DEFAULT_LED_PIN
@@ -296,11 +297,32 @@ static void cmd_test(void) {
     say("Nintendo-Logo: FALSCH. Moegliche Ursachen:");
     bool found = false;
 
+    // Same read with weak pull-ups on D0-D7: bytes the cartridge really
+    // drives stay the same, undriven (floating) lines turn into 1.
+    cart_info_t pulled;
+    bus_data_pullups(true);
+    sleep_us(50);
+    cart_read_header(&pulled);
+    bus_data_pullups(false);
+    int floating = 0;
+    for (int i = 0; i < 0x50; i++) floating += pulled.header[i] != info.header[i] && pulled.header[i] == 0xFF;
+    if (floating > 0x50 / 2) {
+        say("- Das Modul antwortet nicht: Die Datenleitungen sind offen (%d von 80 Bytes).", floating);
+        say("  Ursachen: Modul ohne Strom oder Masse (Schacht-Pin 1 / 32), schmutzige Kontakte,");
+        say("  /RD (Schacht-Pin 4) oder A15 (Schacht-Pin 21) kommt nicht an.");
+        say("  Mit PIN RD, PIN A15 usw. kannst du jede Leitung mit dem Multimeter pruefen, HELP zeigt wie.");
+        say("ERR Modul nicht lesbar");
+        return;
+    } else if (floating > 4) {
+        say("- Das Modul antwortet nur manchmal (%d von 80 Bytes offen): Wackelkontakt, Kontakte reinigen.", floating);
+        found = true;
+    }
+
     bool all_same = true;
     for (int i = 1; i < 48; i++) all_same &= got[i] == got[0];
     if (all_same) {
-        say("- Alle Bytes sind 0x%02X: kein Modul, Modul verkehrt herum, 5 V oder GND am Modul fehlt,", got[0]);
-        say("  oder /RD (GP11, Schacht-Pin 4) ist nicht verbunden.");
+        say("- Das Modul liefert immer 0x%02X: Die Adresse kommt nicht an.", got[0]);
+        say("  74HC595 pruefen (Strom, Kerbe, SER/SRCLK/RCLK), mit PIN A0 bis PIN A7 durchmessen.");
         found = true;
     }
 
@@ -345,6 +367,54 @@ static void cmd_test(void) {
     say("ERR Modul nicht lesbar");
 }
 
+typedef struct {
+    const char *name;
+    const char *slot_pin;
+    const char *hole;
+} line_info_t;
+
+static const line_info_t addr_lines[16] = {
+    {"A0", "6", "i31"},   {"A1", "7", "a30"},   {"A2", "8", "a31"},   {"A3", "9", "a32"},
+    {"A4", "10", "a33"},  {"A5", "11", "a34"},  {"A6", "12", "a35"},  {"A7", "13", "a36"},
+    {"A8", "14", "a19"},  {"A9", "15", "a20"},  {"A10", "16", "j20"}, {"A11", "17", "j19"},
+    {"A12", "18", "j17"}, {"A13", "19", "j16"}, {"A14", "20", "j15"}, {"A15", "21", "j14"},
+};
+
+static bool pin_held;
+
+static void cmd_pin(const char *arg) {
+    if (!strcmp(arg, "AUS") || !strcmp(arg, "OFF") || !*arg) {
+        pin_held = false;
+        bus_idle();
+        say("OK Messmodus aus");
+        return;
+    }
+    if (!strcmp(arg, "RD") || !strcmp(arg, "CS")) {
+        bool rd = arg[0] == 'R';
+        bus_hold(0x0000, rd, !rd);
+        pin_held = true;
+        say("%s (Schacht-Pin %s, Loch %s) ist jetzt 0 V, %s (Schacht-Pin %s) bleibt bei 3,3 V.",
+            rd ? "/RD" : "/CS", rd ? "4" : "5", rd ? "a15" : "a17", rd ? "/CS" : "/RD", rd ? "5" : "4");
+        say("Alle Adressleitungen A0-A15 sind 0 V.");
+        say("Messen: schwarze Spitze an GND (blaue Leiste), rote Spitze an den Draht.");
+        say("OK Mit PIN AUS beenden");
+        return;
+    }
+    for (int k = 0; k < 16; k++) {
+        if (strcmp(arg, addr_lines[k].name) != 0) continue;
+        bus_hold((uint16_t)(1u << k), false, false);
+        pin_held = true;
+        say("%s (Schacht-Pin %s, Loch %s) ist jetzt ca. 3,3 V.", addr_lines[k].name, addr_lines[k].slot_pin,
+            addr_lines[k].hole);
+        say("Alle anderen Adressleitungen sind 0 V, /RD und /CS sind 3,3 V.");
+        say("Messen: schwarze Spitze an GND (blaue Leiste), rote Spitze an den Draht.");
+        say("Am besten direkt am Kontakt im Schacht messen (ohne Modul), dann ist der ganze Weg geprueft.");
+        say("OK Mit PIN AUS beenden");
+        return;
+    }
+    say("ERR Unbekannte Leitung. Moeglich: A0 bis A15, RD, CS, AUS");
+}
+
 static void cmd_help(void) {
     say("RetroBase Modul-Leser " FW_VERSION ". Befehle:");
     say("  TEST            Verdrahtung pruefen und Modul anzeigen");
@@ -353,6 +423,7 @@ static void cmd_help(void) {
     say("  RAM             Spielstand auslesen (Binaerdaten)");
     say("  WRITERAM <n>    Spielstand zurueckschreiben (n Bytes folgen)");
     say("  READ <hex> [n]  n Bytes ab Adresse anzeigen, z.B. READ 134 16");
+    say("  PIN A3          Messmodus: nur A3 auf 3,3 V (A0-A15, RD, CS), PIN AUS beendet");
     say("  VERSION         Firmware-Version");
     say("  BOOTSEL         Neustart in den Update-Modus (neue .uf2 aufspielen)");
     say("OK");
@@ -370,6 +441,7 @@ static void handle_line(char *line) {
     bool force = strcmp(arg, "FORCE") == 0;
 
     led(1);
+    pin_held = false;
     if (!strcmp(line, "VERSION")) say("OK RETROBASE-DUMPER " FW_VERSION);
     else if (!strcmp(line, "INFO")) cmd_info();
     else if (!strcmp(line, "ROM")) cmd_rom(force);
@@ -377,6 +449,10 @@ static void handle_line(char *line) {
     else if (!strcmp(line, "WRITERAM")) cmd_writeram(arg);
     else if (!strcmp(line, "READ")) cmd_read(arg);
     else if (!strcmp(line, "TEST")) cmd_test();
+    else if (!strcmp(line, "PIN")) {
+        cmd_pin(arg);
+        return; // keep the lines where they are
+    }
     else if (!strcmp(line, "HELP") || !strcmp(line, "?")) cmd_help();
     else if (!strcmp(line, "BOOTSEL")) {
         say("OK");

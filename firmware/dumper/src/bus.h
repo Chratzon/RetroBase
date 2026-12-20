@@ -15,6 +15,7 @@
 // always driven too (on the final board they are simply unconnected).
 #pragma once
 
+#include <stdbool.h>
 #include <stdint.h>
 
 void bus_init(void);
@@ -26,6 +27,15 @@ void bus_write_rom(uint16_t addr, uint8_t value);
 // Read/write cartridge RAM (0xA000-0xBFFF), /CS low.
 uint8_t bus_read_ram(uint16_t addr);
 void bus_write_ram(uint16_t addr, uint8_t value);
+
+// Diagnostics: put a fixed address on the bus and keep it there, optionally
+// with /RD and/or /CS held low, so lines can be checked with a multimeter.
+void bus_hold(uint16_t addr, bool rd_low, bool cs_low);
+// Diagnostics: enable/disable weak pull-ups on D0-D7 to tell an undriven
+// (floating) data bus from a cartridge that really answers.
+void bus_data_pullups(bool on);
+// Read D0-D7 as they are right now, without any bus cycle.
+uint8_t bus_peek_data(void);
 
 // Put the bus into a safe idle state (all control lines high, data input).
 void bus_idle(void);

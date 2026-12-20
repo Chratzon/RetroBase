@@ -111,6 +111,22 @@ void bus_write_ram(uint16_t addr, uint8_t value) {
     gpio_put(PIN_CS, 1);
 }
 
+void bus_hold(uint16_t addr, bool rd_low, bool cs_low) {
+    bus_idle();
+    set_address(addr);
+    gpio_put(PIN_CS, !cs_low);
+    gpio_put(PIN_RD, !rd_low);
+}
+
+void bus_data_pullups(bool on) {
+    for (uint i = 0; i < 8; i++) {
+        if (on) gpio_pull_up(PIN_D0 + i);
+        else gpio_disable_pulls(PIN_D0 + i);
+    }
+}
+
+uint8_t bus_peek_data(void) { return (uint8_t)((gpio_get_all() & MASK_DATA) >> PIN_D0); }
+
 void bus_idle(void) {
     data_input();
     gpio_put(PIN_WR, 1);
