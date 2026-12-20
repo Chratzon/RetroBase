@@ -3,6 +3,7 @@
 //   roms   – Schlüssel: id (SHA-256 der ROM-Bytes). Felder: id, console, title, fileName, size, bytes, addedAt, lastPlayed
 //   states – Schlüssel: "<romId>:<slot>". Felder: key, romId, slot, savedAt, state
 //   saves  – Schlüssel: romId. Felder: romId, data (Battery-Save/SRAM als Bytes)
+//            "<romId>#modul-backup": Spielstand eines Moduls, bevor der Modul-Leser ihn überschrieben hat
 
 const DB_NAME = 'retrobase';
 const DB_VERSION = 2;
@@ -99,6 +100,7 @@ export async function touchRom(id) {
 export async function deleteRom(id) {
   await run('roms', 'readwrite', (store) => store.delete(id));
   await run('saves', 'readwrite', (store) => store.delete(id));
+  await run('saves', 'readwrite', (store) => store.delete(`${id}#modul-backup`)); // Sicherung vom Modul-Leser
   const states = await listStates(id);
   await Promise.all(states.map((s) => deleteState(s.key)));
 }
