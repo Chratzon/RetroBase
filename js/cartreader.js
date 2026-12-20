@@ -97,30 +97,50 @@ class UsbTransport {
     const d = this.device;
     await d.open();
     if (!d.configuration) await d.selectConfiguration(1);
-    // CDC: Interface mit Klasse 0x0A (Daten) und seinen Bulk-Endpunkten suchen
-    let control = 0;
+    // Ab Firmware 1.2 gibt es eine eigene WebUSB-Schnittstelle (Klasse 0xFF), die keine andere App
+    // belegen kann. Ältere Firmware hat nur die serielle Schnittstelle (CDC, Klasse 0x0A).
+    const bulk = (alt) => {
+      let epIn, epOut;
+      for (const ep of alt.endpoints) {
+        if (ep.type !== 'bulk') continue;
+        if (ep.direction === 'in') epIn = ep.endpointNumber;
+        else epOut = ep.endpointNumber;
+      }
+      return epIn && epOut ? { epIn, epOut } : null;
+    };
+    let control = null;
+    let vendor = null;
+    let cdc = null;
     for (const itf of d.configuration.interfaces) {
       const alt = itf.alternates[0];
       if (alt.interfaceClass === 0x02) control = itf.interfaceNumber;
-      if (alt.interfaceClass === 0x0a) {
-        this.dataItf = itf.interfaceNumber;
-        for (const ep of alt.endpoints) {
-          if (ep.type !== 'bulk') continue;
-          if (ep.direction === 'in') this.epIn = ep.endpointNumber;
-          else this.epOut = ep.endpointNumber;
-        }
-      }
+      if (alt.interfaceClass === 0xff && bulk(alt)) vendor = { itf: itf.interfaceNumber, ...bulk(alt) };
+      if (alt.interfaceClass === 0x0a && bulk(alt)) cdc = { itf: itf.interfaceNumber, ...bulk(alt) };
     }
-    if (this.dataItf === undefined || !this.epIn || !this.epOut) throw new Error('Unbekanntes USB-Gerät');
-    await d.claimInterface(this.dataItf);
+    const use = vendor || cdc;
+    if (!use) throw new Error('Unbekanntes USB-Gerät');
+    this.epIn = use.epIn;
+    this.epOut = use.epOut;
     try {
-      await d.claimInterface(control);
-      // SET_LINE_CODING (115200 8N1) und SET_CONTROL_LINE_STATE (DTR an), wie ein Terminal
-      const coding = new Uint8Array([0x00, 0xc2, 0x01, 0x00, 0x00, 0x00, 0x08]);
-      await d.controlTransferOut({ requestType: 'class', recipient: 'interface', request: 0x20, value: 0, index: control }, coding);
-      await d.controlTransferOut({ requestType: 'class', recipient: 'interface', request: 0x22, value: 0x01, index: control });
+      await d.claimInterface(use.itf);
     } catch (err) {
-      console.warn('Modul-Leser: Steuerleitungen nicht gesetzt', err);
+      throw new Error(
+        vendor
+          ? 'Der Modul-Leser ist gerade von einer anderen App belegt. Pico einmal ab- und wieder anstecken.'
+          : 'Der Modul-Leser ist gerade von einer anderen App belegt (z. B. einer Terminal-App). Diese App schließen, ' +
+            'den Pico ab- und wieder anstecken. Dauerhaft hilft die neue Firmware (ab 1.2).'
+      );
+    }
+    if (!vendor && control !== null) {
+      try {
+        await d.claimInterface(control);
+        // SET_LINE_CODING (115200 8N1) und SET_CONTROL_LINE_STATE (DTR an), wie ein Terminal
+        const coding = new Uint8Array([0x00, 0xc2, 0x01, 0x00, 0x00, 0x00, 0x08]);
+        await d.controlTransferOut({ requestType: 'class', recipient: 'interface', request: 0x20, value: 0, index: control }, coding);
+        await d.controlTransferOut({ requestType: 'class', recipient: 'interface', request: 0x22, value: 0x01, index: control });
+      } catch (err) {
+        console.warn('Modul-Leser: Steuerleitungen nicht gesetzt', err);
+      }
     }
     (async () => {
       try {

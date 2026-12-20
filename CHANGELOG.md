@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.3.1
+
+- Modul lesen auf Android: nutzt die neue WebUSB-Schnittstelle der Firmware 1.2, die keine andere App (z. B. ein Terminal) belegen kann. Ältere Firmware geht weiter über die serielle Schnittstelle, mit verständlicher Meldung, wenn sie belegt ist
+
 ## v0.3.0
 
 - Modul lesen: Spielmodule über den Pico-Modul-Leser (firmware/dumper) per USB einlesen. Am Computer über Web Serial, auf Android über WebUSB

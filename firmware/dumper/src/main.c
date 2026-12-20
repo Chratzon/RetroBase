@@ -1,8 +1,9 @@
 // RetroBase cartridge dumper for Raspberry Pi Pico 2 (RP2350).
 //
-// The Pico shows up as a USB serial device (CDC ACM). RetroBase talks to it
-// via Web Serial (desktop Chrome) or WebUSB (Android Chrome); a serial
-// terminal works too, try HELP.
+// The Pico shows up with two USB interfaces that speak the same protocol:
+// a serial port (CDC ACM) for Web Serial and terminals (try HELP), and a
+// vendor interface for WebUSB, which RetroBase uses on Android. Answers go
+// back to the interface the command came from.
 //
 // Protocol: commands are ASCII lines ending in \n or \r. Every answer ends
 // with exactly one line starting with "OK" or "ERR". Lines before it are
@@ -35,8 +36,9 @@
 #include "bus.h"
 #include "cart.h"
 #include "crc32.h"
+#include "usb_descriptors.h"
 
-#define FW_VERSION "1.1.0"
+#define FW_VERSION "1.2.0"
 #define USB_TIMEOUT_US (3 * 1000 * 1000)
 
 #ifdef PICO_DEFAULT_LED_PIN
@@ -53,19 +55,35 @@ static void led(bool on) {
 
 // ---------------------------------------------------------------- USB I/O
 
+typedef enum { CH_CDC, CH_VENDOR } channel_t;
+static channel_t channel = CH_CDC; // interface of the command being handled
+
+static uint32_t ch_write_available(void) {
+    return channel == CH_CDC ? tud_cdc_write_available() : tud_vendor_write_available();
+}
+static uint32_t ch_write(const void *p, uint32_t n) {
+    return channel == CH_CDC ? tud_cdc_write(p, n) : tud_vendor_write(p, n);
+}
+static void ch_flush(void) {
+    if (channel == CH_CDC) tud_cdc_write_flush();
+    else tud_vendor_write_flush();
+}
+static uint32_t ch_available(void) { return channel == CH_CDC ? tud_cdc_available() : tud_vendor_available(); }
+static uint32_t ch_read(void *p, uint32_t n) { return channel == CH_CDC ? tud_cdc_read(p, n) : tud_vendor_read(p, n); }
+
 static bool usb_write(const void *data, size_t len) {
     const uint8_t *p = data;
     absolute_time_t deadline = make_timeout_time_us(USB_TIMEOUT_US);
     while (len > 0) {
         if (!tud_mounted()) return false;
-        uint32_t avail = tud_cdc_write_available();
+        uint32_t avail = ch_write_available();
         if (avail == 0) {
-            tud_cdc_write_flush();
+            ch_flush();
             tud_task();
             if (time_reached(deadline)) return false; // host stopped reading
             continue;
         }
-        uint32_t n = tud_cdc_write(p, len < avail ? (uint32_t)len : avail);
+        uint32_t n = ch_write(p, len < avail ? (uint32_t)len : avail);
         p += n;
         len -= n;
         deadline = make_timeout_time_us(USB_TIMEOUT_US);
@@ -74,7 +92,7 @@ static bool usb_write(const void *data, size_t len) {
 }
 
 static void usb_flush(void) {
-    tud_cdc_write_flush();
+    ch_flush();
     tud_task();
 }
 
@@ -96,10 +114,10 @@ static bool usb_read_exact(uint8_t *dst, size_t len) {
     while (len > 0) {
         tud_task();
         if (!tud_mounted() || time_reached(deadline)) return false;
-        uint32_t n = tud_cdc_available();
+        uint32_t n = ch_available();
         if (n == 0) continue;
         if (n > len) n = (uint32_t)len;
-        n = tud_cdc_read(dst, n);
+        n = ch_read(dst, n);
         dst += n;
         len -= n;
         deadline = make_timeout_time_us(USB_TIMEOUT_US);
@@ -470,22 +488,42 @@ int main(void) {
 #endif
     tusb_init();
 
-    char line[64];
-    size_t len = 0;
+    // One line buffer per interface, so both can be used independently.
+    char line[2][64];
+    size_t len[2] = {0, 0};
     while (true) {
         tud_task();
         led(tud_mounted());
-        while (tud_cdc_available()) {
-            int c = tud_cdc_read_char();
-            if (c == '\r' || c == '\n') {
-                if (len > 0) {
-                    line[len] = 0;
-                    handle_line(line);
-                    len = 0;
+        for (int ch = 0; ch < 2; ch++) {
+            channel = (channel_t)ch;
+            uint8_t c;
+            while (ch_available() && ch_read(&c, 1) == 1) {
+                if (c == '\r' || c == '\n') {
+                    if (len[ch] > 0) {
+                        line[ch][len[ch]] = 0;
+                        handle_line(line[ch]);
+                        len[ch] = 0;
+                    }
+                } else if (len[ch] < sizeof(line[ch]) - 1) {
+                    line[ch][len[ch]++] = (char)c;
                 }
-            } else if (len < sizeof(line) - 1) {
-                line[len++] = (char)c;
             }
         }
     }
+}
+
+// WebUSB / Windows control requests for the vendor interface.
+bool tud_vendor_control_xfer_cb(uint8_t rhport, uint8_t stage, tusb_control_request_t const *request) {
+    if (stage != CONTROL_STAGE_SETUP) return true;
+    if (request->bmRequestType_bit.type == TUSB_REQ_TYPE_VENDOR && request->bRequest == USB_VENDOR_REQUEST_MICROSOFT &&
+        request->wIndex == 7) {
+        uint16_t total_len;
+        memcpy(&total_len, usb_ms_os_20_desc + 8, 2);
+        return tud_control_xfer(rhport, request, (void *)(uintptr_t)usb_ms_os_20_desc, total_len);
+    }
+    // Accept a CDC-style SET_CONTROL_LINE_STATE sent to the vendor interface.
+    if (request->bmRequestType_bit.type == TUSB_REQ_TYPE_CLASS && request->bRequest == 0x22) {
+        return tud_control_status(rhport, request);
+    }
+    return false;
 }
