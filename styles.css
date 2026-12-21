@@ -228,7 +228,7 @@ h2 { font-size: 1.15rem; margin: 0 0 0.6rem; }
   min-width: 0;
   min-height: 0;
 }
-.game-canvas-holder { position: absolute; inset: 0; }
+.game-canvas-holder { position: absolute; inset: 0; container-type: size; background: #000; border-radius: 6px; overflow: hidden; }
 .game-canvas-holder canvas {
   display: block;
   width: 100% !important;
@@ -238,6 +238,19 @@ h2 { font-size: 1.15rem; margin: 0 0 0.6rem; }
   image-rendering: crisp-edges;
   background: #000;
   border-radius: 6px;
+}
+/* Spiele mit eigenem Rahmen gibt der Core als 256×224 aus, das Spielbild (160×144) liegt mittig darin.
+   Ohne Rahmen wird das Canvas so vergrößert, dass das Spielbild die Fläche füllt, und der Rest abgeschnitten. */
+.game:not(.show-frame) .game-canvas-holder canvas[width="256"][height="224"] {
+  --px: min(100cqw / 160, 100cqh / 144);
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(256 * var(--px)) !important;
+  height: calc(224 * var(--px)) !important;
+  transform: translate(-50%, -50%);
+  /* 1px mehr, damit durch Rundung keine Randlinie des Rahmens stehen bleibt */
+  clip-path: inset(calc(40 / 224 * 100% + 1px) calc(48 / 256 * 100% + 1px));
 }
 .dpad-wrap { grid-area: left; justify-self: start; }
 .pills { grid-area: pills; display: flex; flex-direction: column; align-items: center; gap: 8px; }

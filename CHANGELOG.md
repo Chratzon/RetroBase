@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.4.0
+
+- Spielrahmen: Der Rahmen, den manche Spiele um das Bild legen, ist jetzt standardmäßig ausgeblendet. Das Spielbild ist dadurch rund 1,6-mal so groß. Im Menü (☰) lässt er sich mit „Spielrahmen anzeigen“ einblenden
+
 ## v0.3.1
 
 - Modul lesen auf Android: nutzt die neue WebUSB-Schnittstelle der Firmware 1.2, die keine andere App (z. B. ein Terminal) belegen kann. Ältere Firmware geht weiter über die serielle Schnittstelle, mit verständlicher Meldung, wenn sie belegt ist

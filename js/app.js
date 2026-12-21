@@ -50,7 +50,7 @@ function go(hash) {
 
 // ---------- Router ----------
 
-const SETTINGS_DEFAULT = { volume: 100, swap: false, size: 'm', vshift: 0, autohide: true };
+const SETTINGS_DEFAULT = { volume: 100, swap: false, size: 'm', vshift: 0, autohide: true, frame: false };
 
 function getSettings() {
   try {
@@ -75,6 +75,7 @@ function applyLayout(gameEl) {
   if (!gameEl) return;
   const s = getSettings();
   gameEl.classList.toggle('swap', !!s.swap);
+  gameEl.classList.toggle('show-frame', !!s.frame);
   gameEl.classList.remove('size-s', 'size-m', 'size-l');
   gameEl.classList.add('size-' + s.size);
   gameEl.style.setProperty('--vshift', s.vshift + 'vh');
@@ -840,6 +841,9 @@ async function openMenu(rom) {
     <div class="setting">
       <label><input type="checkbox" id="s-auto" ${getSettings().autohide ? 'checked' : ''}> Bei Tastatur oder Controller ausblenden</label>
     </div>
+    <div class="setting">
+      <label><input type="checkbox" id="s-frame" ${getSettings().frame ? 'checked' : ''}> Spielrahmen anzeigen (falls das Spiel einen hat)</label>
+    </div>
     <div class="row">
       ${SLOTS.map((n) => {
         const s = bySlot[n];
@@ -908,6 +912,10 @@ async function openMenu(rom) {
   };
   el.querySelector('#s-auto').onchange = (e) => {
     saveSettings({ autohide: e.target.checked });
+  };
+  el.querySelector('#s-frame').onchange = (e) => {
+    saveSettings({ frame: e.target.checked });
+    applyLayout(gameNode());
   };
   el.querySelector('#m-export').onclick = () => exportStates(rom);
   el.querySelector('#m-import').onclick = () => el.querySelector('#m-file').click();
