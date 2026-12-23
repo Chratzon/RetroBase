@@ -81,6 +81,12 @@ export const handheldCore = {
     hooks = h; // onFrame wird von diesem Build nicht gemeldet, bleibt aber Teil des Interfaces
     if (!mod) {
       surface = canvas;
+      // Verliert das Handy den Grafik-Kontext (GPU-Absturz, Speicher knapp), kann mGBA ihn nicht
+      // wiederherstellen: Das Bild bleibt weiß, der Ton läuft weiter. Die App startet dann neu.
+      surface.addEventListener('webglcontextlost', (e) => {
+        e.preventDefault();
+        hooks.onContextLost?.();
+      });
       mod = await mGBA({ canvas });
       await mod.FSInit();
       paths = mod.filePaths();

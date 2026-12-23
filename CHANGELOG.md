@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.3.3
+
+- Weißes Bild mit traurigem Gesicht (abgestürzte Handy-Grafik): Die App sichert den Spielstand, lädt neu und macht an derselben Stelle weiter. Passiert es gleich noch einmal, kommt ein Hinweis, Chrome neu zu starten
+- Nach dem Neuladen mitten im Spiel startet das steckende Modul beim Verlassen nicht noch einmal von selbst
+
 ## v0.3.2
 
 - Modul-Leser wird beim Öffnen der App und beim Einstecken ohne Nachfrage verbunden, sobald er einmal erlaubt wurde
