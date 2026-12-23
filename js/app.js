@@ -5,7 +5,7 @@ import * as db from './db.js';
 import { createInput, KEYBOARD_HELP } from './input.js';
 import { handheldCore } from './cores/handheld.js';
 import { cubeCore } from './cores/cube.js';
-import { CartReader, isSupported as cartReaderSupported } from './cartreader.js';
+import { CartReader, isSupported as cartReaderSupported, onReaderPlugged } from './cartreader.js';
 
 const CONSOLES = {
   hh: { core: handheldCore, label: 'Handheld', theme: 'thumb-hh', bootClass: 'hh', color: '#b8e05a', extensions: '.gb,.gbc', desc: 'Klassische Handheld-Spiele, inkl. Farbversion.' },
@@ -313,6 +313,11 @@ async function openCartReader(consoleId) {
   const body = el.querySelector('#cr-body');
   let busy = false;
   const isOpen = () => document.body.contains(body);
+  const onGone = () => {
+    if (!isOpen()) return cartListeners.delete(onGone);
+    if (!busy) showConnect();
+  };
+  cartListeners.add(onGone);
   overlay.onclick = (e) => {
     if (e.target !== overlay || busy) return;
     closeSheet();
@@ -369,19 +374,15 @@ async function openCartReader(consoleId) {
     body.querySelector('#cr-connect').onclick = () =>
       task(async () => {
         body.querySelector('#cr-connect').disabled = true;
+        await cartWatch.pending; // läuft gerade eine automatische Verbindung?
+        if (cartReader) return showCart();
         try {
-          cartReader = await CartReader.connect();
+          setCartReader(await CartReader.connect());
         } catch (err) {
-          cartReader = null;
           // Abbruch in der Geräteauswahl ist kein Fehler
           if (err?.name === 'NotFoundError') return showConnect();
           throw err;
         }
-        cartReader.onDisconnect = () => {
-          cartReader = null;
-          toast('Modul-Leser getrennt');
-          if (isOpen() && !busy) showConnect();
-        };
         await showCart();
       });
   }
@@ -415,6 +416,7 @@ async function openCartReader(consoleId) {
       return;
     }
 
+    cartWatch.lastKey = cartKey(info); // dieses Modul nicht danach noch automatisch starten
     const local = await findRomForCart(consoleId, info);
     const hasSave = info.ram > 0;
     body.innerHTML = `
@@ -429,7 +431,9 @@ async function openCartReader(consoleId) {
         ${local && hasSave ? '<button class="btn" id="cr-push">Spielstand aufs Modul schreiben</button>' : ''}
         ${local ? '<button class="btn" id="cr-dump">Spiel neu einlesen</button>' : ''}
       </div>
+      <div class="setting"><label><input type="checkbox" id="cr-auto" ${cartAutoStart() ? 'checked' : ''}> Eingestecktes Modul automatisch starten</label></div>
       <p class="muted">Firmware ${esc(cartReader.firmware)} · Spielstände bleiben auf dem Modul, bis du sie ausdrücklich zurückschreibst.</p>`;
+    body.querySelector('#cr-auto').onchange = (e) => setPref('rb-cart-auto', e.target.checked);
 
     const playBtn = body.querySelector('#cr-play');
     if (playBtn) playBtn.onclick = () => {
@@ -525,8 +529,174 @@ async function openCartReader(consoleId) {
     body.querySelector('#cr-back').onclick = showCart;
   }
 
+  if (cartWatch.pending) {
+    body.innerHTML = '<p class="muted">Verbinde …</p>';
+    await cartWatch.pending;
+  }
   if (cartReader) await showCart();
   else showConnect();
+}
+
+// ---------- Modul automatisch erkennen und starten ----------
+// Ein schon einmal freigegebener Modul-Leser wird ohne Nachfrage verbunden (beim Öffnen der App
+// und beim Anstecken). Danach fragt die App alle paar Sekunden, welches Modul steckt. Ein neu
+// erkanntes Modul startet wie beim Game Boy: kurze Startanimation, dann läuft das Spiel.
+
+const CART_POLL_MS = 2000;
+const cartWatch = { pending: null, lastKey: undefined, booting: false };
+const cartListeners = new Set(); // werden aufgerufen, wenn der Leser getrennt wird
+
+const cartKey = (info) => (info?.logo ? `${info.title}|${info.globalChecksum}` : null);
+const cartAutoStart = () => getPref('rb-cart-auto', true);
+
+function setCartReader(reader) {
+  cartReader = reader;
+  cartWatch.lastKey = undefined;
+  reader.onDisconnect = () => {
+    if (cartReader === reader) cartReader = null;
+    cartWatch.lastKey = undefined;
+    toast('Modul-Leser getrennt');
+    cartListeners.forEach((fn) => fn());
+  };
+}
+
+// Läuft höchstens einmal gleichzeitig; „Modul lesen“ wartet darauf, damit nie zwei Verbindungen entstehen.
+function cartReconnect() {
+  if (cartReader || !cartReaderSupported()) return Promise.resolve();
+  if (!cartWatch.pending) {
+    cartWatch.pending = CartReader.reconnect()
+      .then((reader) => {
+        if (reader && !cartReader) setCartReader(reader);
+      })
+      .catch((err) => console.warn('Modul-Leser: automatische Verbindung fehlgeschlagen', err))
+      .finally(() => {
+        cartWatch.pending = null;
+      });
+  }
+  return cartWatch.pending;
+}
+
+async function cartPoll() {
+  // Nicht stören, solange ein Spiel läuft, ein Fenster offen ist oder gerade gestartet wird
+  if (!cartReader || cartWatch.booting || currentSession || !overlay.hidden) return;
+  let info;
+  try {
+    info = await cartReader.info();
+  } catch {
+    return;
+  }
+  const key = cartKey(info);
+  if (key === cartWatch.lastKey) return;
+  cartWatch.lastKey = key;
+  if (!key) return;
+  if (currentSession || !overlay.hidden) return;
+  if (cartAutoStart()) cartBoot(info);
+  else toast(`Modul erkannt: ${info.title}. „Modul lesen“ zum Spielen.`);
+}
+
+function initCartWatch() {
+  if (!cartReaderSupported()) return;
+  cartReconnect();
+  onReaderPlugged(() => setTimeout(cartReconnect, 300));
+  setInterval(cartPoll, CART_POLL_MS);
+}
+
+// Startanimation mit dem Spielnamen. Liest das Spiel beim ersten Mal ein und startet es dann.
+async function cartBoot(info) {
+  const consoleId = 'hh';
+  const c = CONSOLES[consoleId];
+  cartWatch.booting = true;
+  const startedAt = Date.now();
+  let cancelled = false;
+  let startNow = null; // wird gesetzt, sobald das Spiel bereit ist
+
+  overlay.hidden = false;
+  overlay.className = 'boot cart';
+  overlay.style.setProperty('--boot-color', c.color);
+  overlay.innerHTML = `
+    <div class="device">
+      <div class="body ${c.bootClass}">
+        <div class="screen-glow"></div>
+        <div class="led"></div>
+      </div>
+      <div class="name">${esc((info.title || 'Modul').toUpperCase())}</div>
+    </div>
+    <div class="cart-boot">
+      <p class="muted" id="cb-status">Modul erkannt</p>
+      <div class="progress" id="cb-progress" hidden><div class="bar" id="cb-bar"></div></div>
+      <button class="btn ghost" id="cb-cancel">Abbrechen</button>
+    </div>`;
+  const status = overlay.querySelector('#cb-status');
+  const finish = () => {
+    cartWatch.booting = false;
+    overlay.hidden = true;
+    overlay.className = 'overlay';
+    overlay.innerHTML = '';
+    overlay.onclick = null;
+  };
+  overlay.querySelector('#cb-cancel').onclick = (e) => {
+    e.stopPropagation();
+    cancelled = true;
+    finish();
+  };
+  // Antippen startet sofort, sobald das Spiel bereit ist (und gibt nebenbei den Ton frei)
+  overlay.onclick = () => startNow?.();
+
+  try {
+    let rom = await findRomForCart(consoleId, info);
+    if (!rom) {
+      status.textContent = 'Spiel wird aufs Handy kopiert …';
+      const bar = overlay.querySelector('#cb-bar');
+      overlay.querySelector('#cb-progress').hidden = false;
+      const onProgress = (done, total) => {
+        bar.style.width = Math.floor((done / total) * 100) + '%';
+      };
+      const { bytes, checksumOk } = await cartReader.readRom(onProgress);
+      if (cancelled) return;
+      if (checksumOk === false) {
+        throw new Error('Das Spiel wurde nicht sauber gelesen. Modul neu einstecken oder über „Modul lesen“ einlesen.');
+      }
+      const id = await db.hashBytes(bytes);
+      rom = (await db.getRom(id)) || {
+        id,
+        console: consoleId,
+        title: db.readHeaderTitle(bytes) || info.title || 'Modul',
+        fileName: cartFileName(info),
+        size: bytes.length,
+        bytes,
+        addedAt: Date.now(),
+        lastPlayed: 0,
+        source: 'cart',
+      };
+      await db.putRom(rom);
+      // Beim ersten Einlesen kommt der Spielstand vom Modul mit. Einen vorhandenen Stand
+      // auf dem Handy ersetzt der Autostart nie, das geht nur über „Modul lesen“.
+      if (info.ram > 0 && !(await db.getSave(rom.id))) {
+        status.textContent = 'Spielstand wird kopiert …';
+        const save = await cartReader.readRam(onProgress);
+        if (cancelled) return;
+        await db.putSave(rom.id, save.bytes);
+      }
+    }
+    if (cancelled) return;
+    overlay.querySelector('#cb-progress').hidden = true;
+    status.textContent = 'Tippen zum Starten';
+    await new Promise((resolve) => {
+      startNow = resolve;
+      setTimeout(resolve, Math.max(0, 2700 - (Date.now() - startedAt)));
+    });
+    if (cancelled) return;
+    finish();
+    go(`#/play/${rom.id}`);
+  } catch (err) {
+    if (cancelled) return;
+    console.error(err);
+    status.textContent = err.message || String(err);
+    status.classList.add('error');
+    overlay.querySelector('#cb-progress').hidden = true;
+    overlay.querySelector('#cb-cancel').textContent = 'Schließen';
+    overlay.onclick = null;
+  }
 }
 
 // ---------- Spielansicht ----------
@@ -1106,6 +1276,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 render();
+initCartWatch();
 
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
   navigator.serviceWorker.register('./sw.js').catch((err) => console.warn('Service Worker', err));
