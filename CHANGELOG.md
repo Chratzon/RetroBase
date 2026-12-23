@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.3.2
+
+- Modul-Leser wird beim Öffnen der App und beim Einstecken ohne Nachfrage verbunden, sobald er einmal erlaubt wurde
+- Eingestecktes Modul startet wie beim Game Boy: Startbild mit Spieltitel, beim ersten Mal wird das Spiel samt Spielstand kopiert, dann startet es von selbst (Tippen startet sofort, „Abbrechen“ bricht ab)
+- Ein vorhandener Spielstand auf dem Handy wird dabei nie überschrieben. Automatisches Starten lässt sich unter „Modul lesen“ abschalten
+
 ## v0.3.1
 
 - Modul lesen auf Android: nutzt die neue WebUSB-Schnittstelle der Firmware 1.2, die keine andere App (z. B. ein Terminal) belegen kann. Ältere Firmware geht weiter über die serielle Schnittstelle, mit verständlicher Meldung, wenn sie belegt ist

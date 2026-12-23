@@ -457,6 +457,12 @@ h2 { font-size: 1.15rem; margin: 0 0 0.6rem; }
   padding: 8px; border-radius: 8px; white-space: pre-wrap; max-height: 40dvh; overflow: auto;
 }
 
+/* Startanimation beim Einstecken eines Moduls */
+.boot.cart { animation: none; } /* bleibt stehen, bis das Spiel kopiert ist */
+.boot .cart-boot { position: absolute; left: 0; right: 0; bottom: calc(40px + var(--safe-bottom)); display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 0 24px; text-align: center; }
+.boot .cart-boot .progress { width: min(260px, 70vw); }
+.boot .cart-boot .error { color: var(--danger); }
+
 /* Diagnose-Anzeige */
 .diag {
   position: absolute;

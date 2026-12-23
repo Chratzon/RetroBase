@@ -12,6 +12,14 @@ const USB_PRODUCT = 0x000a;
 const LINE_TIMEOUT_MS = 5000;
 const DATA_TIMEOUT_MS = 15000; // längste Pause innerhalb eines Datenblocks
 
+// Ruft fn auf, sobald ein schon freigegebener Modul-Leser angesteckt wird.
+export function onReaderPlugged(fn) {
+  navigator.usb?.addEventListener?.('connect', (e) => {
+    if (e.device?.vendorId === USB_VENDOR) fn();
+  });
+  navigator.serial?.addEventListener?.('connect', () => fn());
+}
+
 export function isSupported() {
   return !!(navigator.serial || navigator.usb);
 }
@@ -95,7 +103,7 @@ class UsbTransport {
 
   async open(onData, onClose) {
     const d = this.device;
-    await d.open();
+    if (!d.opened) await d.open();
     if (!d.configuration) await d.selectConfiguration(1);
     // Ab Firmware 1.2 gibt es eine eigene WebUSB-Schnittstelle (Klasse 0xFF), die keine andere App
     // belegen kann. Ältere Firmware hat nur die serielle Schnittstelle (CDC, Klasse 0x0A).
@@ -311,6 +319,30 @@ export class CartReader {
   static async connect() {
     if (!isSupported()) throw new Error('Dieser Browser kann nicht auf USB-Geräte zugreifen. Bitte Chrome verwenden.');
     const transport = preferUsb() ? await UsbTransport.request() : await SerialTransport.request();
+    return CartReader.attach(transport);
+  }
+
+  // Verbindet ohne Nachfrage mit einem Modul-Leser, den der Nutzer schon einmal freigegeben hat.
+  // Gibt null zurück, wenn keiner angesteckt ist. Chrome merkt sich die Freigabe dauerhaft,
+  // weil die Firmware eine eindeutige Seriennummer meldet.
+  static async reconnect() {
+    if (preferUsb()) {
+      const devices = await navigator.usb.getDevices();
+      const device = devices.find((d) => d.vendorId === USB_VENDOR && d.productId === USB_PRODUCT);
+      return device ? CartReader.attach(new UsbTransport(device)) : null;
+    }
+    if (navigator.serial) {
+      const ports = await navigator.serial.getPorts();
+      const port = ports.find((p) => {
+        const info = p.getInfo?.() || {};
+        return info.usbVendorId === USB_VENDOR && info.usbProductId === USB_PRODUCT;
+      });
+      return port ? CartReader.attach(new SerialTransport(port)) : null;
+    }
+    return null;
+  }
+
+  static async attach(transport) {
     const reader = new CartReader(transport);
     await transport.open(
       (bytes) => reader.inbox.push(bytes),
@@ -319,12 +351,17 @@ export class CartReader {
         reader.onDisconnect?.();
       }
     );
-    // Reste aus einer früheren Sitzung verwerfen und prüfen, ob die Firmware antwortet
-    await new Promise((r) => setTimeout(r, 150));
-    reader.inbox.clear();
-    const version = await reader.version();
-    if (!version) throw new Error('Das Gerät antwortet nicht wie ein RetroBase-Modul-Leser');
-    reader.firmware = version;
+    try {
+      // Reste aus einer früheren Sitzung verwerfen und prüfen, ob die Firmware antwortet
+      await new Promise((r) => setTimeout(r, 150));
+      reader.inbox.clear();
+      const version = await reader.version();
+      if (!version) throw new Error('Das Gerät antwortet nicht wie ein RetroBase-Modul-Leser');
+      reader.firmware = version;
+    } catch (err) {
+      await transport.close().catch(() => {});
+      throw err;
+    }
     return reader;
   }
 
