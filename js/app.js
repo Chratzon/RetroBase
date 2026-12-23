@@ -21,12 +21,12 @@ const overlay = document.getElementById('overlay');
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-function toast(message) {
+function toast(message, ms = 2300) {
   const el = document.createElement('div');
   el.className = 'toast';
   el.textContent = message;
   document.body.appendChild(el);
-  setTimeout(() => el.remove(), 2300);
+  setTimeout(() => el.remove(), ms);
 }
 
 function fmtDate(ts) {
@@ -578,7 +578,10 @@ function cartReconnect() {
 
 async function cartPoll() {
   // Nicht stören, solange ein Spiel läuft, ein Fenster offen ist oder gerade gestartet wird
-  if (!cartReader || cartWatch.booting || currentSession || !overlay.hidden) return;
+  if (!cartReader || cartWatch.booting) return;
+  // Läuft schon ein Spiel (z. B. nach Neuladen der Seite), das steckende Modul nur merken, nicht starten
+  const quiet = currentSession || !overlay.hidden;
+  if (quiet && cartWatch.lastKey !== undefined) return;
   let info;
   try {
     info = await cartReader.info();
@@ -588,7 +591,7 @@ async function cartPoll() {
   const key = cartKey(info);
   if (key === cartWatch.lastKey) return;
   cartWatch.lastKey = key;
-  if (!key) return;
+  if (!key || quiet) return;
   if (currentSession || !overlay.hidden) return;
   if (cartAutoStart()) cartBoot(info);
   else toast(`Modul erkannt: ${info.title}. „Modul lesen“ zum Spielen.`);
@@ -884,6 +887,7 @@ async function renderGame(romId) {
 
   try {
     await c.core.init(canvas, {
+      onContextLost: () => recoverGraphics(romId),
       onFrame: () => {
         diag.frames++;
         if (diag.pendingInputAt !== null) {
@@ -893,11 +897,57 @@ async function renderGame(romId) {
       },
     });
     await c.core.load(new Uint8Array(rom.bytes), romId);
+    await resumeAfterRecovery(romId, c.core);
     applyMute();
     await db.touchRom(romId);
   } catch (err) {
     console.error(err);
     toast('Start fehlgeschlagen: ' + (err.message || err));
+  }
+}
+
+// ---------- Grafik-Absturz ----------
+// Nach einem verlorenen WebGL-Kontext: Spielstand sichern, Seite neu laden und genau dort weitermachen.
+
+const RECOVER_KEY = 'rb-gl-recover';
+
+async function recoverGraphics(romId) {
+  let last = null;
+  try {
+    last = JSON.parse(sessionStorage.getItem(RECOVER_KEY) || 'null');
+  } catch {
+    /* ignorieren */
+  }
+  // Nur einmal pro Minute automatisch neu laden, sonst Endlosschleife, wenn Chrome die Grafik sperrt
+  if (last && Date.now() - last.at < 60000) {
+    toast('Die Grafik des Handys ist abgestürzt. Bitte Chrome ganz schließen und neu öffnen.', 8000);
+    return;
+  }
+  toast('Grafik abgestürzt, starte neu …');
+  if (currentSession?.romId === romId) await autoSave();
+  try {
+    sessionStorage.setItem(RECOVER_KEY, JSON.stringify({ romId, at: Date.now() }));
+  } catch {
+    /* ohne Speicher trotzdem neu laden */
+  }
+  location.reload();
+}
+
+async function resumeAfterRecovery(romId, core) {
+  let info = null;
+  try {
+    info = JSON.parse(sessionStorage.getItem(RECOVER_KEY) || 'null');
+  } catch {
+    return;
+  }
+  if (!info || info.romId !== romId || info.resumed) return;
+  try {
+    sessionStorage.setItem(RECOVER_KEY, JSON.stringify({ ...info, resumed: true }));
+    const rec = await db.getState(romId, AUTO_SLOT);
+    if (rec) await core.restoreState(rec.state);
+    toast('Weiter, wo du warst');
+  } catch (err) {
+    console.warn('Fortsetzen nach Grafik-Absturz fehlgeschlagen', err);
   }
 }
 
