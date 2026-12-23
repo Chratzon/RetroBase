@@ -4,6 +4,11 @@
 
 - Spielrahmen: Der Rahmen, den manche Spiele um das Bild legen, ist jetzt standardmäßig ausgeblendet. Das Spielbild ist dadurch rund 1,6-mal so groß. Im Menü (☰) lässt er sich mit „Spielrahmen anzeigen“ einblenden
 
+## v0.3.4
+
+- Modul ziehen beendet das Spiel wie beim Game Boy, wenn es vom Modul gestartet wurde. Vorher sichert die App Auto-Speicherstand und Spielstand. Ein kurzer Wackler (unter 2 Sekunden) beendet nichts
+- Spiele aus der Bibliothek laufen ohne Modul weiter
+
 ## v0.3.3
 
 - Weißes Bild mit traurigem Gesicht (abgestürzte Handy-Grafik): Die App sichert den Spielstand, lädt neu und macht an derselben Stelle weiter. Passiert es gleich noch einmal, kommt ein Hinweis, Chrome neu zu starten

@@ -439,7 +439,7 @@ async function openCartReader(consoleId) {
     const playBtn = body.querySelector('#cr-play');
     if (playBtn) playBtn.onclick = () => {
       closeSheet();
-      go(`#/play/${local.id}`);
+      playFromCart(local.id, cartWatch.lastKey);
     };
     body.querySelector('#cr-dump').onclick = () => task(() => dumpGame(info));
     const pull = body.querySelector('#cr-pull');
@@ -525,7 +525,7 @@ async function openCartReader(consoleId) {
       </div>`;
     body.querySelector('#cr-play').onclick = () => {
       closeSheet();
-      go(`#/play/${rom.id}`);
+      playFromCart(rom.id, cartWatch.lastKey);
     };
     body.querySelector('#cr-back').onclick = showCart;
   }
@@ -577,7 +577,54 @@ function cartReconnect() {
   return cartWatch.pending;
 }
 
+// Ein vom Modul gestartetes Spiel merkt sich das Modul; wird es gezogen, endet das Spiel.
+function playFromCart(romId, key) {
+  cartWatch.start = key ? { romId, key } : null;
+  go(`#/play/${romId}`);
+}
+
+function takeCartStart(romId) {
+  const start = cartWatch.start;
+  cartWatch.start = null;
+  return start?.romId === romId ? start.key : null;
+}
+
+const CART_PULL_MISSES = 2; // zweimal hintereinander fehlend (2–4 s), damit ein Wackler das Spiel nicht beendet
+
+async function checkCartStillThere(s) {
+  let present = false;
+  if (cartReader) {
+    try {
+      present = cartKey(await cartReader.info()) === s.cartKey;
+    } catch {
+      present = false;
+    }
+  }
+  if (currentSession !== s) return;
+  if (present) {
+    s.cartMisses = 0;
+    return;
+  }
+  s.cartMisses = (s.cartMisses || 0) + 1;
+  if (s.cartMisses < CART_PULL_MISSES) return;
+  cartWatch.lastKey = cartReader ? null : undefined; // erneutes Einstecken startet wieder
+  closeSheet();
+  go(`#/${s.consoleId}`); // endSession sichert Auto-Speicherstand und Spielstand
+  toast('Modul entfernt. Spiel beendet, Spielstand gesichert.', 3500);
+}
+
 async function cartPoll() {
+  if (currentSession?.cartKey) {
+    if (!cartWatch.checking) {
+      cartWatch.checking = true;
+      try {
+        await checkCartStillThere(currentSession);
+      } finally {
+        cartWatch.checking = false;
+      }
+    }
+    return;
+  }
   // Nicht stören, solange ein Spiel läuft, ein Fenster offen ist oder gerade gestartet wird
   if (!cartReader || cartWatch.booting) return;
   // Läuft schon ein Spiel (z. B. nach Neuladen der Seite), das steckende Modul nur merken, nicht starten
@@ -691,7 +738,7 @@ async function cartBoot(info) {
     });
     if (cancelled) return;
     finish();
-    go(`#/play/${rom.id}`);
+    playFromCart(rom.id, cartKey(info));
   } catch (err) {
     if (cancelled) return;
     console.error(err);
@@ -882,7 +929,7 @@ async function renderGame(romId) {
   window.addEventListener('pointerdown', unlock, { once: true, capture: true });
   window.addEventListener('keydown', unlock, { once: true, capture: true });
 
-  currentSession = { romId, core: c.core, input, canvas, consoleId: rom.console, diag, diagEl, unlock, cleanups };
+  currentSession = { romId, core: c.core, input, canvas, consoleId: rom.console, diag, diagEl, unlock, cleanups, cartKey: takeCartStart(romId) };
   if (isDiagOn()) startDiag();
   currentSession.autosave = setInterval(autoSave, AUTOSAVE_MS);
 
