@@ -1,0 +1,42 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'de.retrobase.app'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'de.retrobase.app'
+        minSdk 26
+        targetSdk 34
+        versionCode 1
+        versionName '0.1.0'
+    }
+
+    // Signiert wird mit einem festen Schlüssel, damit neue APKs über die alte installiert werden können.
+    // Der Schlüssel kommt aus Umgebungsvariablen (GitHub-Secrets), nie aus dem Repo.
+    signingConfigs {
+        release {
+            def ks = System.getenv('RB_KEYSTORE_FILE')
+            if (ks) {
+                storeFile file(ks)
+                storePassword System.getenv('RB_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('RB_KEY_ALIAS') ?: 'retrobase'
+                keyPassword System.getenv('RB_KEYSTORE_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (System.getenv('RB_KEYSTORE_FILE')) signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
