@@ -76,6 +76,9 @@ export const handheldCore = {
 
   async init(canvas, h = {}) {
     if (!self.crossOriginIsolated) {
+      if (window.RetroBaseUsb?.isolation?.() === 'unsupported') {
+        throw new Error('Die Android-WebView ist zu alt für den Emulator. Bitte im Play Store „Android System WebView“ aktualisieren und die App neu starten.');
+      }
       throw new Error('Seite ist nicht cross-origin isolated. Bitte einmal neu laden.');
     }
     hooks = h; // onFrame wird von diesem Build nicht gemeldet, bleibt aber Teil des Interfaces
