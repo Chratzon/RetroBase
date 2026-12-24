@@ -41,6 +41,7 @@ public class UsbBridge {
     private UsbEndpoint epOut;
     private Thread reader;
     private volatile boolean running;
+    private final boolean sharedMemory;
 
     private final BroadcastReceiver systemReceiver = new BroadcastReceiver() {
         @Override
@@ -65,8 +66,9 @@ public class UsbBridge {
         }
     };
 
-    UsbBridge(Context context, WebView web) {
+    UsbBridge(Context context, WebView web, boolean sharedMemory) {
         this.context = context;
+        this.sharedMemory = sharedMemory;
         this.web = web;
         this.manager = (UsbManager) context.getSystemService(Context.USB_SERVICE);
 
@@ -113,6 +115,12 @@ public class UsbBridge {
     @JavascriptInterface
     public boolean present() {
         return findReader() != null;
+    }
+
+    /** "ok", wenn die WebView SharedArrayBuffer für RetroBase freigeben konnte, sonst "unsupported". */
+    @JavascriptInterface
+    public String isolation() {
+        return sharedMemory ? "ok" : "unsupported";
     }
 
     @JavascriptInterface

@@ -6,7 +6,7 @@
 // Cross-Origin-Opener-Policy und Cross-Origin-Embedder-Policy. GitHub Pages kann keine
 // eigenen Header setzen, deshalb ergänzt der Service Worker sie bei jeder eigenen Antwort.
 
-const CACHE_VERSION = 'retrobase-0.4.0';
+const CACHE_VERSION = 'retrobase-0.4.1';
 const SHELL = [
   './',
   './index.html',
@@ -47,6 +47,9 @@ function isolate(res) {
   headers.set('Cross-Origin-Opener-Policy', 'same-origin');
   headers.set('Cross-Origin-Embedder-Policy', 'require-corp');
   headers.set('Cross-Origin-Resource-Policy', 'same-origin');
+  // Android-App (WebView): Dort gibt es COOP/COEP-Isolation nicht. Die Hülle gibt SharedArrayBuffer
+  // für diese Seite frei, wenn das Dokument Document-Isolation-Policy mitbringt.
+  headers.set('Document-Isolation-Policy', 'isolate-and-require-corp');
   return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
 }
 

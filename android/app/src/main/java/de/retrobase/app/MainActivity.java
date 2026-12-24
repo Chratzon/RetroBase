@@ -16,6 +16,11 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
+import androidx.webkit.WebViewCompat;
+import androidx.webkit.WebViewFeature;
+
+import java.util.Collections;
+
 /**
  * Dünne Hülle um RetroBase: lädt die Web-App live von GitHub Pages (Updates kommen ohne neue APK)
  * und gibt ihr über {@link UsbBridge} Zugriff auf den Modul-Leser, den die WebView selbst nicht hat.
@@ -23,6 +28,7 @@ import android.webkit.WebViewClient;
 public class MainActivity extends Activity {
     static final String APP_URL = "https://chratzon.github.io/RetroBase/?app=android";
     static final String APP_HOST = "chratzon.github.io";
+    static final String APP_ORIGIN = "https://" + APP_HOST;
     private static final int FILE_REQUEST = 1;
 
     private WebView web;
@@ -47,7 +53,7 @@ public class MainActivity extends Activity {
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setUserAgentString(s.getUserAgentString() + " RetroBaseApp/" + BuildConfigInfo.VERSION);
 
-        usb = new UsbBridge(this, web);
+        usb = new UsbBridge(this, web, allowSharedMemory());
         web.addJavascriptInterface(usb, "RetroBaseUsb");
 
         web.setWebViewClient(new WebViewClient() {
@@ -86,6 +92,23 @@ public class MainActivity extends Activity {
         if (savedInstanceState != null) web.restoreState(savedInstanceState);
         else web.loadUrl(APP_URL);
         handleIntent(getIntent());
+    }
+
+    /**
+     * Der Emulator (mGBA mit Threads) braucht SharedArrayBuffer. Die WebView kennt keine COOP/COEP-
+     * Isolation, gibt die APIs aber für freigegebene Seiten mit Document-Isolation-Policy frei (sw.js).
+     */
+    private boolean allowSharedMemory() {
+        try {
+            if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)
+                    && WebViewFeature.isFeatureSupported(WebViewFeature.CROSS_ORIGIN_ISOLATED_ALLOWLIST)) {
+                WebViewCompat.getProfile(web).setCrossOriginIsolatedAllowlist(Collections.singleton(APP_ORIGIN));
+                return true;
+            }
+        } catch (RuntimeException e) {
+            android.util.Log.w("RetroBase", "Freigabe für SharedArrayBuffer fehlgeschlagen", e);
+        }
+        return false;
     }
 
     @Override

@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.4.1
+
+- Android-App 0.2.0: Emulator läuft jetzt auch in der App. Die WebView kennt keine COOP/COEP-Isolation, deshalb gibt die App SharedArrayBuffer für RetroBase frei (androidx.webkit, Document-Isolation-Policy aus sw.js). Ist die WebView dafür zu alt, nennt die App das Update
+
 ## v0.3.5
 
 - Android-App (android/): dünne Hülle, die RetroBase von GitHub Pages lädt. Android startet sie beim Einstecken des Modul-Lesers und verbindet ohne Rückfrage. Der Modul-Leser läuft dort über eine eigene USB-Brücke, weil die WebView kein WebUSB kennt
