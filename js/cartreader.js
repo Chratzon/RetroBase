@@ -1,8 +1,10 @@
 // Modul-Leser: spricht den Pico mit der RetroBase-Firmware (firmware/dumper) per USB an.
 //
-// Zwei Wege zum selben USB-Seriell-Gerät (CDC):
+// Drei Wege zum selben Gerät:
 //   - Web Serial (Chrome/Edge am Computer)
 //   - WebUSB (Chrome auf Android, dort gibt es kein Web Serial für USB)
+//   - Android-App (android/): die Hülle spricht USB selbst an und reicht die Bytes über
+//     window.RetroBaseUsb durch. Nur dort erkennt Android den Leser beim Einstecken ohne Rückfrage.
 //
 // Protokoll (siehe firmware/dumper/src/main.c): Befehl als Textzeile, jede Antwort endet mit
 // einer Zeile "OK ..." oder "ERR ...". Binärdaten kommen nach "DATA <n>" als genau n Bytes.
@@ -12,8 +14,75 @@ const USB_PRODUCT = 0x000a;
 const LINE_TIMEOUT_MS = 5000;
 const DATA_TIMEOUT_MS = 15000; // längste Pause innerhalb eines Datenblocks
 
+// ---------- Brücke zur Android-App ----------
+
+const native = () => window.RetroBaseUsb || null;
+export const inAndroidApp = () => !!native();
+
+// Ereignisse der Hülle: attached, detached, open, data, closed
+const nativeHub = {
+  listeners: { attached: new Set(), detached: new Set() },
+  onOpen: null,
+  onData: null,
+  onClose: null,
+  emit(type, value) {
+    if (type === 'data') nativeHub.onData?.(base64ToBytes(value));
+    else if (type === 'open') nativeHub.onOpen?.(value);
+    else if (type === 'closed' || type === 'detached') {
+      const close = nativeHub.onClose;
+      nativeHub.onClose = null;
+      close?.();
+      if (type === 'detached') nativeHub.listeners.detached.forEach((fn) => fn());
+    } else nativeHub.listeners[type]?.forEach((fn) => fn());
+  },
+};
+if (native()) window.__rbUsb = nativeHub;
+
+function base64ToBytes(b64) {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+function bytesToBase64(bytes) {
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+
+class NativeTransport {
+  async open(onData, onClose) {
+    const err = await new Promise((resolve) => {
+      nativeHub.onOpen = (v) => {
+        nativeHub.onOpen = null;
+        resolve(v);
+      };
+      native().open();
+    });
+    if (err) throw new Error(err);
+    nativeHub.onData = onData;
+    nativeHub.onClose = onClose;
+  }
+
+  async write(bytes) {
+    const err = native().write(bytesToBase64(bytes));
+    if (err) throw new Error(err);
+  }
+
+  async close() {
+    nativeHub.onData = null;
+    nativeHub.onClose = null;
+    native().close();
+  }
+}
+
 // Ruft fn auf, sobald ein schon freigegebener Modul-Leser angesteckt wird.
 export function onReaderPlugged(fn) {
+  if (native()) {
+    nativeHub.listeners.attached.add(fn);
+    return;
+  }
   navigator.usb?.addEventListener?.('connect', (e) => {
     if (e.device?.vendorId === USB_VENDOR) fn();
   });
@@ -21,7 +90,7 @@ export function onReaderPlugged(fn) {
 }
 
 export function isSupported() {
-  return !!(navigator.serial || navigator.usb);
+  return !!(native() || navigator.serial || navigator.usb);
 }
 
 function preferUsb() {
@@ -318,6 +387,10 @@ export class CartReader {
   // Öffnet die Geräteauswahl des Browsers. Muss direkt aus einem Klick heraus aufgerufen werden.
   static async connect() {
     if (!isSupported()) throw new Error('Dieser Browser kann nicht auf USB-Geräte zugreifen. Bitte Chrome verwenden.');
+    if (native()) {
+      if (!native().present()) throw new Error('Kein Modul-Leser angesteckt.');
+      return CartReader.attach(new NativeTransport());
+    }
     const transport = preferUsb() ? await UsbTransport.request() : await SerialTransport.request();
     return CartReader.attach(transport);
   }
@@ -326,6 +399,7 @@ export class CartReader {
   // Gibt null zurück, wenn keiner angesteckt ist. Chrome merkt sich die Freigabe dauerhaft,
   // weil die Firmware eine eindeutige Seriennummer meldet.
   static async reconnect() {
+    if (native()) return native().present() ? CartReader.attach(new NativeTransport()) : null;
     if (preferUsb()) {
       const devices = await navigator.usb.getDevices();
       const device = devices.find((d) => d.vendorId === USB_VENDOR && d.productId === USB_PRODUCT);

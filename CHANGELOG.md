@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.3.5
+
+- Android-App (android/): dünne Hülle, die RetroBase von GitHub Pages lädt. Android startet sie beim Einstecken des Modul-Lesers und verbindet ohne Rückfrage. Der Modul-Leser läuft dort über eine eigene USB-Brücke, weil die WebView kein WebUSB kennt
+- Ton startet in der App ohne Antippen
+
 ## v0.4.0
 
 - Spielrahmen: Der Rahmen, den manche Spiele um das Bild legen, ist jetzt standardmäßig ausgeblendet. Das Spielbild ist dadurch rund 1,6-mal so groß. Im Menü (☰) lässt er sich mit „Spielrahmen anzeigen“ einblenden
