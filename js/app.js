@@ -9,10 +9,10 @@ import * as hull from './hull.js';
 import { icon } from './icons.js';
 import { CartReader, isSupported as cartReaderSupported, onReaderPlugged } from './cartreader.js';
 
-const APP_VERSION = '0.6.0';
+const APP_VERSION = '0.7.0';
 
 const CONSOLES = {
-  hh: { core: handheldCore, label: 'Handheld', color: '#c5dc6a', extensions: '.gb,.gbc' },
+  hh: { core: handheldCore, label: 'Handheld', color: '#d4f25a', extensions: '.gb,.gbc' },
   cube: { core: cubeCore, label: 'Cube', color: '#8e7ad0', extensions: '.iso,.gcm,.rvz' },
 };
 
@@ -134,15 +134,15 @@ window.addEventListener('hashchange', render);
 const CONSOLE_ART = {
   hh: `
     <svg class="console-art" viewBox="0 0 120 190" aria-hidden="true">
-      <path d="M12 2h96a10 10 0 0110 10v148a28 28 0 01-28 28H12a10 10 0 01-10-10V12A10 10 0 0112 2z" fill="#d8d5de"/>
-      <path d="M2 170v8a10 10 0 0010 10h78a28 28 0 0028-28v-8a28 28 0 01-28 28H12a10 10 0 01-10-10z" fill="#aba7b5"/>
-      <path d="M18 14h84a4 4 0 014 4v64a14 14 0 01-14 14H18a4 4 0 01-4-4V18a4 4 0 014-4z" fill="#4b4859"/>
-      <rect x="28" y="24" width="64" height="58" fill="#23281a"/>
+      <path d="M12 2h96a10 10 0 0110 10v148a28 28 0 01-28 28H12a10 10 0 01-10-10V12A10 10 0 0112 2z" fill="#5d5376"/>
+      <path d="M2 170v8a10 10 0 0010 10h78a28 28 0 0028-28v-8a28 28 0 01-28 28H12a10 10 0 01-10-10z" fill="#3d3550"/>
+      <path d="M18 14h84a4 4 0 014 4v64a14 14 0 01-14 14H18a4 4 0 01-4-4V18a4 4 0 014-4z" fill="#17131f"/>
+      <rect x="28" y="24" width="64" height="58" fill="#2c3315"/>
       <rect class="lcd" x="28" y="24" width="64" height="58"/>
       <circle class="led" cx="21" cy="46" r="2.6"/>
-      <path d="M26 114h12v11h11v12H38v11H26v-11H15v-12h11z" fill="#2b2935"/>
-      <circle cx="75" cy="137" r="9" fill="#d3316d"/><circle cx="99" cy="126" r="9" fill="#d3316d"/>
-      <g fill="#8f8b9b"><rect x="38" y="162" width="15" height="5" rx="2.5" transform="rotate(-25 45 164)"/><rect x="59" y="162" width="15" height="5" rx="2.5" transform="rotate(-25 66 164)"/></g>
+      <path d="M26 114h12v11h11v12H38v11H26v-11H15v-12h11z" fill="#fbf7f2"/>
+      <circle cx="75" cy="137" r="9" fill="#ff3d7f"/><circle cx="99" cy="126" r="9" fill="#ff3d7f"/>
+      <g fill="#8e85a6"><rect x="38" y="162" width="15" height="5" rx="2.5" transform="rotate(-25 45 164)"/><rect x="59" y="162" width="15" height="5" rx="2.5" transform="rotate(-25 66 164)"/></g>
     </svg>`,
   cube: `
     <svg class="console-art" viewBox="0 0 150 140" aria-hidden="true">
@@ -189,7 +189,7 @@ function clearOverlay() {
 // ---------- Startseite ----------
 
 const SEARCH_FROM = 8; // Suchfeld erst zeigen, wenn die Liste unübersichtlich wird
-const SHELLS = ['#a9a5b3', '#c9504f', '#4f78c4', '#d9a93b', '#4d9a78', '#8567bd'];
+const SHELLS = ['#ff3d7f', '#d4f25a', '#8e85a6', '#ffb454', '#5cc4d6', '#b48cf2'];
 
 const shotUrl = (bytes) => 'data:image/png;base64,' + toBase64(bytes);
 
