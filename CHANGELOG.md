@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.5.0
+
+- Hüllen-Modus für die Gameboy-Hülle mit echten Tasten: Einmal jede Taste der Hülle drücken, dann kennt RetroBase ihre Lage auf diesem Handy. Einrichten in der Bibliothek unter „Hülle“ oder im Spielmenü (☰)
+- Im Hüllen-Modus rücken Spielbild, Menüs und Meldungen über die Frontblende. Das Steuerkreuz erkennt auch Diagonalen
+- 🎮 in der Leiste schaltet zurück auf die normalen Touch-Tasten, die eingelernten Tasten bleiben gespeichert
+
 ## v0.4.1
 
 - Android-App 0.2.0: Emulator läuft jetzt auch in der App. Die WebView kennt keine COOP/COEP-Isolation, deshalb gibt die App SharedArrayBuffer für RetroBase frei (androidx.webkit, Document-Isolation-Policy aus sw.js). Ist die WebView dafür zu alt, nennt die App das Update

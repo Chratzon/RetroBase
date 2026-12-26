@@ -6,7 +6,7 @@
 // Cross-Origin-Opener-Policy und Cross-Origin-Embedder-Policy. GitHub Pages kann keine
 // eigenen Header setzen, deshalb ergänzt der Service Worker sie bei jeder eigenen Antwort.
 
-const CACHE_VERSION = 'retrobase-0.4.1';
+const CACHE_VERSION = 'retrobase-0.5.0';
 const SHELL = [
   './',
   './index.html',
@@ -18,6 +18,7 @@ const SHELL = [
   './js/app.js',
   './js/db.js',
   './js/input.js',
+  './js/hull.js',
   './js/cartreader.js',
   './js/cores/handheld.js',
   './js/cores/cube.js',

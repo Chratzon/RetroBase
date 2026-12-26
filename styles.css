@@ -489,3 +489,50 @@ h2 { font-size: 1.15rem; margin: 0 0 0.6rem; }
   pointer-events: none;
   z-index: 2;
 }
+
+/* Hüllen-Modus: --hull-cover ist die Höhe am unteren Rand, die die Frontblende der Hülle verdeckt */
+.hull-on .game { padding-bottom: 0; }
+.hull-on .game .ctl { display: none; }
+.hull-on .game .play {
+  grid-template-rows: 1fr;
+  grid-template-areas: "screen screen screen";
+  padding-bottom: calc(var(--hull-cover) + 6px);
+}
+.hull-on .game .screen-wrap { align-self: stretch; aspect-ratio: auto; }
+.hull-on .game #switch { display: none; } /* Platz für den Ton-Knopf, Spielwechsel steht im Menü */
+.hull-on .app { padding-bottom: calc(var(--hull-cover) + 16px); }
+.hull-on .overlay { padding-bottom: var(--hull-cover); }
+.hull-on .sheet { max-height: calc(100dvh - var(--hull-cover) - var(--safe-top) - 12px); padding-bottom: 16px; }
+.hull-on .boot { padding-bottom: var(--hull-cover); }
+.hull-on .boot .cart-boot { bottom: calc(var(--hull-cover) + 16px); }
+.hull-on .toast { bottom: calc(var(--hull-cover) + 16px); }
+/* Außerhalb des Spiels sollen die Tasten der Hülle nichts antippen, was unter der Blende liegt */
+.hull-on:not(:has(.game))::after,
+.hull-on:has(#overlay:not([hidden]))::after {
+  content: "";
+  position: fixed;
+  left: 0; right: 0; bottom: 0;
+  height: var(--hull-cover);
+  z-index: 45;
+  touch-action: none;
+}
+
+.overlay.top { align-items: flex-start; }
+.overlay.top .sheet { border-radius: 0 0 20px 20px; padding-top: calc(16px + var(--safe-top)); }
+
+.hull-setup { position: fixed; inset: 0; z-index: 60; background: var(--bg); }
+.hull-setup[hidden] { display: none; }
+.hull-setup > div { height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; }
+.hull-panel {
+  max-width: 420px;
+  margin: 0 auto;
+  padding: calc(var(--safe-top) + 16px) 16px 0;
+  display: flex; flex-direction: column; align-items: center; gap: 10px;
+  text-align: center;
+}
+.hull-prompt { font-size: 1.2rem; }
+.hull-msg { color: var(--accent-2); min-height: 1.4em; }
+.hull-panel .row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.hull-pic { width: min(300px, 80vw); fill: var(--surface-2); }
+.hull-pic .lit { fill: var(--accent); }
+.hull-pic text { fill: var(--muted); font-size: 8px; text-anchor: middle; }
