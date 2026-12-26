@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.6.0
+
+- Neues Design: eigene Farben, Schrift (Rubik) und Symbole. Spiele erscheinen als Module, auf dem Etikett steht das Bild vom letzten Spielen
+- Die App öffnet direkt bei deinen Spielen, das zuletzt gespielte steht oben. Die Konsolen sind Reiter auf derselben Seite. Die Startanimation läuft jetzt beim Start eines Spiels (Tippen überspringt sie)
+- „Hinzufügen“ bündelt „Modul einlesen“ und „Datei auswählen“. Entfernen und Sicherung eines Spiels liegen unter „…“
+- Alle Einstellungen stehen auf einer Seite, erreichbar von der Startseite und aus dem Spielmenü. Neu dort: Gameboy-Hülle, Modul automatisch starten, Tastenbelegung, Diagnose
+- Spielmenü: Das Spiel hält an, solange es offen ist. Spielstände zeigen ein Vorschaubild. Vor dem Überschreiben und vor dem Neustart fragt die App nach
+- Zurück-Geste und Esc schließen zuerst das offene Fenster. „Zurück“ führt aus dem Spiel immer zur Startseite
+- Leiste im Spiel: nur noch Beenden, Ton, Vollbild und Menü, im Hüllen-Modus zusätzlich 🎮
+- Große Tasten passen im Hochformat jetzt auf den Bildschirm
+
 ## v0.5.0
 
 - Hüllen-Modus für die Gameboy-Hülle mit echten Tasten: Einmal jede Taste der Hülle drücken, dann kennt RetroBase ihre Lage auf diesem Handy. Einrichten in der Bibliothek unter „Hülle“ oder im Spielmenü (☰)

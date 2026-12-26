@@ -2,11 +2,11 @@
 
 Eine PWA (Progressive Web App) als Retro-Emulator. Läuft im Browser auf Smartphone, Tablet und Desktop und lässt sich auf den Startbildschirm legen.
 
-**Stand: v0.1.0**. Verfügbar ist die **Handheld**-Konsole (inkl. Farbversion). Die **Cube**-Konsole ist im Startscreen als „Bald verfügbar“ enthalten, ihr Core folgt später.
+Verfügbar ist die **Handheld**-Konsole (inkl. Farbversion). Die **Cube**-Konsole steht auf der Startseite als „bald“, ihr Core folgt später.
 
 ## Funktionen
 
-- Startscreen mit Konsolenauswahl und kurzer Startanimation pro Konsole
+- Startseite mit allen Spielen als Module, zuletzt gespieltes Spiel oben, kurze Startanimation beim Spielstart
 - ROMs lokal hinzufügen (Datei-Dialog, mehrere Dateien auf einmal), gespeichert in IndexedDB
 - Modul lesen: echte Spielmodule über den Pico-Modul-Leser (`firmware/dumper`) per USB einlesen, inkl. Spielstand (Chrome, Android über WebUSB)
 - Android-App (`android/`): startet beim Einstecken des Modul-Lesers von selbst und verbindet ohne Rückfrage
@@ -37,7 +37,8 @@ index.html              Einstiegspunkt
 styles.css              Layout, Startanimation, Steuerung
 manifest.webmanifest    PWA-Manifest
 sw.js                   Service Worker (App-Shell offline)
-js/app.js               Routing, Startscreen, Bibliothek, Spielansicht, Menüs
+js/app.js               Routing, Startseite, Spielansicht, Spielmenü, Einstellungen
+js/icons.js             Symbole als Inline-SVG
 js/db.js                IndexedDB: ROMs und Spielstände
 js/input.js             Eingabe: Tastatur, On-Screen-Tasten, Gamepad
 js/hull.js              Hüllen-Modus: Tasten der Gameboy-Hülle einlernen und erkennen

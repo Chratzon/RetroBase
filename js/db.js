@@ -1,7 +1,7 @@
 // Lokale Persistenz über IndexedDB.
 // Stores:
 //   roms   – Schlüssel: id (SHA-256 der ROM-Bytes). Felder: id, console, title, fileName, size, bytes, addedAt, lastPlayed
-//   states – Schlüssel: "<romId>:<slot>". Felder: key, romId, slot, savedAt, state
+//   states – Schlüssel: "<romId>:<slot>". Felder: key, romId, slot, savedAt, state, shot (PNG-Bytes oder null)
 //   saves  – Schlüssel: romId. Felder: romId, data (Battery-Save/SRAM als Bytes)
 //            "<romId>#modul-backup": Spielstand eines Moduls, bevor der Modul-Leser ihn überschrieben hat
 
@@ -116,8 +116,8 @@ export async function getState(romId, slot) {
   return getOne('states', `${romId}:${slot}`);
 }
 
-export async function putState(romId, slot, state, savedAt = Date.now()) {
-  const record = { key: `${romId}:${slot}`, romId, slot, savedAt, state };
+export async function putState(romId, slot, state, savedAt = Date.now(), shot = null) {
+  const record = { key: `${romId}:${slot}`, romId, slot, savedAt, state, shot };
   await run('states', 'readwrite', (store) => store.put(record));
   return record;
 }
