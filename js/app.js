@@ -5,6 +5,7 @@ import * as db from './db.js';
 import { createInput, KEYBOARD_HELP } from './input.js';
 import { handheldCore } from './cores/handheld.js';
 import { cubeCore } from './cores/cube.js';
+import * as hull from './hull.js';
 import { CartReader, isSupported as cartReaderSupported, onReaderPlugged } from './cartreader.js';
 
 const CONSOLES = {
@@ -179,7 +180,7 @@ async function renderLibrary(consoleId) {
         <h1 style="margin:0">${esc(c.label)}</h1>
       </div>
       <div class="right">
-        ${consoleId === 'hh' ? '<button class="btn" id="cart">Modul lesen</button>' : ''}
+        ${consoleId === 'hh' ? '<button class="btn" id="hull">Hülle</button><button class="btn" id="cart">Modul lesen</button>' : ''}
         <button class="btn primary" id="add" ${c.core.available ? '' : 'disabled'}>+ ROM hinzufügen</button>
         <input type="file" id="file" accept="${c.extensions}" multiple hidden>
       </div>
@@ -200,6 +201,8 @@ async function renderLibrary(consoleId) {
   document.getElementById('add').onclick = () => fileInput.click();
   const cartBtn = document.getElementById('cart');
   if (cartBtn) cartBtn.onclick = () => openCartReader(consoleId);
+  const hullBtn = document.getElementById('hull');
+  if (hullBtn) hullBtn.onclick = openHull;
   fileInput.onchange = () => importFiles(consoleId, fileInput.files);
 
   const list = document.getElementById('list');
@@ -832,7 +835,13 @@ async function renderGame(romId) {
   document.getElementById('exit').onclick = () => go('#/' + rom.console);
   document.getElementById('switch').onclick = () => openSwitcher(rom);
   document.getElementById('menu').onclick = () => openMenu(rom);
-  document.getElementById('ctl-toggle').onclick = () => setControls(!controlsVisible());
+  document.getElementById('ctl-toggle').onclick = () => {
+    if (!hull.isActive()) return setControls(!controlsVisible());
+    // Handy ist nicht (mehr) in der Hülle: zurück zu den Touch-Tasten
+    hull.setOn(false);
+    setControls(true);
+    toast('Hüllen-Modus aus. Einschalten im Menü ☰');
+  };
 
   const cleanups = [];
 
@@ -844,12 +853,12 @@ async function renderGame(romId) {
     fsBtn.classList.toggle('active', on);
     fsBtn.title = on ? 'Vollbild beenden' : 'Vollbild';
   };
-  // Ton-Knopf wandert im Vollbild in die Leiste oben rechts, sonst zu Select und Start
+  // Ton-Knopf wandert im Vollbild und im Hüllen-Modus in die Leiste oben rechts, sonst zu Select und Start
   const placeMute = () => {
-    const immersive = gameEl.classList.contains('immersive');
-    if (immersive) gameEl.querySelector('.game-bar').insertBefore(muteBtn, document.getElementById('menu'));
+    const inBar = gameEl.classList.contains('immersive') || hull.isActive();
+    if (inBar) gameEl.querySelector('.game-bar').insertBefore(muteBtn, document.getElementById('menu'));
     else gameEl.querySelector('.pills').appendChild(muteBtn);
-    muteBtn.classList.toggle('bar-mute', immersive);
+    muteBtn.classList.toggle('bar-mute', inBar);
   };
   const setImmersive = async (on) => {
     gameEl.classList.toggle('immersive', on);
@@ -892,6 +901,12 @@ async function renderGame(romId) {
   };
   applyMute();
 
+  // Hüllen-Modus kann im laufenden Spiel an- und ausgehen (Menü, Drehen des Handys)
+  const applyHull = () => {
+    placeMute();
+    input.releaseAll();
+  };
+
   // Eingabe und Core starten
   const canvas = document.getElementById('game-canvas');
   const diagEl = document.getElementById('diag');
@@ -915,7 +930,11 @@ async function renderGame(romId) {
     },
   });
   input.start();
-  cleanups.push(input.bindPadButtons(document.getElementById('controls')));
+  cleanups.push(input.bindPadButtons(document.getElementById('controls'), hull));
+  placeMute();
+  cleanups.push(hull.onChange(applyHull));
+  hull.lockPortrait();
+  cleanups.push(hull.unlockOrientation);
 
   // Auf dem Touchscreen antippen blendet die Steuerung wieder ein
   const onScreenTap = (e) => {
@@ -1087,6 +1106,10 @@ async function openMenu(rom) {
     </div>
     <h3 class="set-title">Einstellungen</h3>
     <div class="setting">
+      <label>Gameboy-Hülle <span class="val">${hull.isOn() ? 'an' : 'aus'}</span></label>
+      <button class="btn" id="m-hull">Hüllen-Modus</button>
+    </div>
+    <div class="setting">
       <label for="s-vol">Lautstärke <span class="val" id="v-vol">${getSettings().volume}%</span></label>
       <input type="range" id="s-vol" min="0" max="200" step="5" value="${getSettings().volume}">
     </div>
@@ -1184,6 +1207,7 @@ async function openMenu(rom) {
     saveSettings({ frame: e.target.checked });
     applyLayout(gameNode());
   };
+  el.querySelector('#m-hull').onclick = openHull;
   el.querySelector('#m-export').onclick = () => exportStates(rom);
   el.querySelector('#m-import').onclick = () => el.querySelector('#m-file').click();
   el.querySelector('#m-file').onchange = (e) => {
@@ -1197,6 +1221,50 @@ async function openMenu(rom) {
     go('#/' + rom.console);
   };
   el.querySelector('#m-close').onclick = closeSheet;
+}
+
+// ---------- Hüllen-Modus ----------
+
+function openHull() {
+  const ready = hull.isCalibrated();
+  const el = sheet(`
+    <h2>Hüllen-Modus</h2>
+    <p class="muted" style="margin-top:0">Für die Gameboy-Hülle mit echten Tasten: Du drückst einmal jede Taste,
+    danach weiß RetroBase, wo sie auf deinem Handy liegt. Das Spielbild rückt über die Blende.</p>
+    ${ready ? `<div class="setting"><label><input type="checkbox" id="h-on" ${hull.isOn() ? 'checked' : ''}> Hüllen-Modus an</label></div>` : ''}
+    <div class="row" style="margin-top:12px">
+      <button class="btn ${ready ? '' : 'primary'}" id="h-setup">${ready ? 'Tasten neu einlernen' : 'Tasten einlernen'}</button>
+      <button class="btn ghost" id="h-close">Schließen</button>
+    </div>
+  `);
+  overlay.classList.add('top'); // unten würde die Blende das Fenster verdecken
+  const toggle = el.querySelector('#h-on');
+  if (toggle) toggle.onchange = () => {
+    hull.setOn(toggle.checked);
+    if (toggle.checked) hull.lockPortrait();
+    else hull.unlockOrientation();
+  };
+  el.querySelector('#h-setup').onclick = startHullSetup;
+  el.querySelector('#h-close').onclick = closeSheet;
+}
+
+function startHullSetup() {
+  if (!matchMedia('(orientation: portrait)').matches) return toast('Bitte das Handy hochkant halten');
+  const session = currentSession;
+  session?.core.pause?.().catch?.(() => {});
+  overlay.className = 'hull-setup';
+  overlay.onclick = null;
+  // Eigenes Element, damit beim Schließen von außen keine Listener am Overlay hängen bleiben
+  const root = document.createElement('div');
+  overlay.replaceChildren(root);
+  hull.runSetup(root, (saved) => {
+    overlay.className = 'overlay';
+    closeSheet();
+    if (session && session === currentSession) session.core.play?.().catch?.(() => {});
+    if (!saved) return;
+    if (currentSession) hull.lockPortrait();
+    toast('Hüllen-Modus ist an');
+  });
 }
 
 // Automatischer Speicherstand: läuft im Hintergrund, stört das Spiel nicht.
@@ -1380,6 +1448,7 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 
+hull.initHull();
 render();
 initCartWatch();
 

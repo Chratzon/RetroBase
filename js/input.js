@@ -99,10 +99,10 @@ export function createInput({ onChange, onSource }) {
 
   // ----- On-Screen-Tasten (Maus und Touch) -----
   // Ein Finger kann von einer Taste zur nächsten rutschen, ohne loszulassen (z. B. über das Steuerkreuz).
-  // Jeder Zeiger merkt sich seine aktuelle Taste; eine Taste ist gedrückt, solange mindestens ein Zeiger auf ihr liegt.
-  function bindPadButtons(root) {
-    const active = new Set();    // Zeiger, die gerade auf dem Bedienfeld liegen
-    const byPointer = new Map(); // pointerId -> Taste, auf der der Zeiger gerade liegt
+  // Jeder Zeiger merkt sich seine aktuellen Tasten; eine Taste ist gedrückt, solange mindestens ein Zeiger auf ihr liegt.
+  // Mit aktivem Hüllen-Modus (hull) zählen die eingelernten Stellen der Hülle statt der Tasten in der Seite.
+  function bindPadButtons(root, hull) {
+    const byPointer = new Map(); // pointerId -> Tasten, auf denen der Zeiger gerade liegt (auch leer)
     const count = Object.fromEntries(BUTTONS.map((b) => [b, 0]));
 
     const sync = (btn) => {
@@ -110,42 +110,31 @@ export function createInput({ onChange, onSource }) {
       root.querySelectorAll(`[data-btn="${btn}"]`).forEach((el) => el.classList.toggle('pressed', pressed));
       setSource('touch', btn, pressed);
     };
-    const press = (btn, id) => {
-      byPointer.set(id, btn);
-      count[btn]++;
-      sync(btn);
+    const move = (id, next) => {
+      const prev = byPointer.get(id) ?? [];
+      if (next) byPointer.set(id, next);
+      else byPointer.delete(id);
+      const now = next ?? [];
+      for (const b of prev) if (!now.includes(b)) { count[b]--; sync(b); }
+      for (const b of now) if (!prev.includes(b)) { count[b]++; sync(b); }
     };
-    const release = (id) => {
-      const btn = byPointer.get(id);
-      if (!btn) return;
-      byPointer.delete(id);
-      count[btn]--;
-      sync(btn);
-    };
-    const buttonAt = (x, y) => {
-      const el = document.elementFromPoint(x, y)?.closest?.('[data-btn]');
-      return el && root.contains(el) ? el.dataset.btn : null;
+    const buttonsAt = (e) => {
+      if (hull?.isActive()) return hull.buttonsAt(e, byPointer.get(e.pointerId));
+      const el = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('[data-btn]');
+      return el && root.contains(el) ? [el.dataset.btn] : [];
     };
 
     const onDown = (e) => {
-      const el = e.target.closest?.('[data-btn]');
-      if (!el || !root.contains(el)) return;
+      const next = buttonsAt(e);
+      if (!next.length && !hull?.isActive()) return;
       e.preventDefault();
       root.setPointerCapture?.(e.pointerId);
-      active.add(e.pointerId);
-      press(el.dataset.btn, e.pointerId);
+      move(e.pointerId, next);
     };
     const onMove = (e) => {
-      if (!active.has(e.pointerId)) return;
-      const next = buttonAt(e.clientX, e.clientY);
-      if (next === (byPointer.get(e.pointerId) ?? null)) return;
-      release(e.pointerId);
-      if (next) press(next, e.pointerId);
+      if (byPointer.has(e.pointerId)) move(e.pointerId, buttonsAt(e));
     };
-    const onUp = (e) => {
-      active.delete(e.pointerId);
-      release(e.pointerId);
-    };
+    const onUp = (e) => move(e.pointerId, null);
     const onContext = (e) => e.preventDefault();
 
     root.addEventListener('pointerdown', onDown);
