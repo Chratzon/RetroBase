@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.7.0
+
+- Neues Markendesign: kräftiges Pink für Spielen und die A/B-Tasten, Limette für aktive Schalter und den Fokus, Überschriften in der Schrift Unbounded
+- Spielmodule haben eine eigene, neutrale Form mit Kontaktleiste und neue Farben, die gezeichnete Konsole passt dazu
+- Schrift auf farbigen Knöpfen ist jetzt dunkel und dadurch besser lesbar. Warnungen und Löschen sind orange statt rot
+- Name, App-Icon und die Lage aller Tasten sind unverändert
+
 ## v0.6.0
 
 - Neues Design: eigene Farben, Schrift (Rubik) und Symbole. Spiele erscheinen als Module, auf dem Etikett steht das Bild vom letzten Spielen
