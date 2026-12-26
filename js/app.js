@@ -1,4 +1,4 @@
-// RetroBase – Haupt-App: Startscreen, Konsolen-Animation, Bibliothek, Spielansicht.
+// RetroBase – Haupt-App: Startseite mit Spielen, Spielansicht, Spielmenü, Einstellungen.
 // Routing über den URL-Hash, damit der Zurück-Button (Android/Browser) funktioniert.
 
 import * as db from './db.js';
@@ -6,11 +6,14 @@ import { createInput, KEYBOARD_HELP } from './input.js';
 import { handheldCore } from './cores/handheld.js';
 import { cubeCore } from './cores/cube.js';
 import * as hull from './hull.js';
+import { icon } from './icons.js';
 import { CartReader, isSupported as cartReaderSupported, onReaderPlugged } from './cartreader.js';
 
+const APP_VERSION = '0.6.0';
+
 const CONSOLES = {
-  hh: { core: handheldCore, label: 'Handheld', theme: 'thumb-hh', bootClass: 'hh', color: '#b8e05a', extensions: '.gb,.gbc', desc: 'Klassische Handheld-Spiele, inkl. Farbversion.' },
-  cube: { core: cubeCore, label: 'Cube', theme: 'thumb-cube', bootClass: 'cube', color: '#8e7ad0', extensions: '.iso,.gcm,.rvz', desc: 'Würfel-Konsole mit Disc-Format (Core folgt).' },
+  hh: { core: handheldCore, label: 'Handheld', color: '#c5dc6a', extensions: '.gb,.gbc' },
+  cube: { core: cubeCore, label: 'Cube', color: '#8e7ad0', extensions: '.iso,.gcm,.rvz' },
 };
 
 const SLOTS = [1, 2, 3];
@@ -32,7 +35,12 @@ function toast(message, ms = 2300) {
 
 function fmtDate(ts) {
   if (!ts) return '–';
-  return new Date(ts).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' });
+  const d = new Date(ts);
+  const time = d.toLocaleTimeString('de-DE', { timeStyle: 'short' });
+  const midnight = new Date().setHours(0, 0, 0, 0);
+  if (ts >= midnight) return `heute, ${time}`;
+  if (ts >= new Date(midnight).setDate(new Date(midnight).getDate() - 1)) return `gestern, ${time}`;
+  return `${d.toLocaleDateString('de-DE', { dateStyle: 'medium' })}, ${time}`;
 }
 
 function fmtSize(bytes) {
@@ -44,9 +52,20 @@ function setView(html) {
   app.innerHTML = html;
 }
 
-function go(hash) {
-  if (location.hash === hash) render();
+// Von der Startseite aus gestartet? Dann führt „Beenden“ im Verlauf zurück, statt einen neuen Eintrag anzulegen.
+let homeBelow = false;
+
+function go(hash, { replace = false } = {}) {
+  if (location.hash === hash) return render();
+  if (hash.startsWith('#/play/') && !currentSession) homeBelow = true;
+  // Von Spiel zu Spiel ersetzen: „Zurück“ führt immer zur Startseite, nie ins vorherige Spiel
+  if (replace || (hash.startsWith('#/play/') && currentSession)) location.replace(hash);
   else location.hash = hash;
+}
+
+function exitGame(consoleId) {
+  if (homeBelow) history.back();
+  else go(`#/${consoleId}`, { replace: true });
 }
 
 // ---------- Router ----------
@@ -87,9 +106,15 @@ const AUTOSAVE_MS = 5 * 60 * 1000;
 
 let currentSession = null; // { romId, core, input, canvas }
 
+let homeConsole = 'hh'; // zuletzt gewählte Konsole auf der Startseite
+
 async function render() {
   const hash = location.hash || '#/';
   const parts = hash.replace(/^#\/?/, '').split('/');
+
+  // Ein offenes Fenster gehört zur alten Ansicht
+  if (sheetState) closeSheet({ resume: false });
+  else if (overlay.className === 'boot') clearOverlay();
 
   if (currentSession && !(parts[0] === 'play' && parts[1] === currentSession.romId)) {
     await endSession();
@@ -98,146 +123,244 @@ async function render() {
   if (parts[0] === 'play' && parts[1]) {
     return renderGame(parts[1]);
   }
-  if (CONSOLES[parts[0]]) {
-    return renderLibrary(parts[0]);
-  }
-  return renderStart();
+  homeBelow = false;
+  return renderLibrary(CONSOLES[parts[0]] ? parts[0] : homeConsole);
 }
 
 window.addEventListener('hashchange', render);
 
-// ---------- Startscreen ----------
-
-function renderStart() {
-  document.body.classList.remove('in-game');
-  setView(`
-    <div class="brand">
-      <div class="logo">RetroBase</div>
-      <p>Wähle eine Konsole</p>
-    </div>
-    <div class="console-grid">
-      ${Object.entries(CONSOLES)
-        .map(
-          ([id, c]) => `
-        <button class="console-card" data-console="${id}">
-          <div class="console-thumb ${c.theme}">${id === 'hh' ? '<div class="screen"></div>' : '<div class="cube"></div>'}</div>
-          <div class="name">${esc(c.label)}</div>
-          <div class="desc">${esc(c.desc)}</div>
-          <span class="badge ${c.core.available ? 'ok' : ''}">${c.core.available ? 'Verfügbar' : 'Bald verfügbar'}</span>
-        </button>`
-        )
-        .join('')}
-    </div>
-  `);
-
-  app.querySelectorAll('[data-console]').forEach((btn) => {
-    btn.addEventListener('click', () => playBoot(btn.dataset.console));
-  });
-}
-
 // ---------- Startanimation ----------
 
-function playBoot(consoleId) {
+const CONSOLE_ART = {
+  hh: `
+    <svg class="console-art" viewBox="0 0 120 190" aria-hidden="true">
+      <path d="M12 2h96a10 10 0 0110 10v148a28 28 0 01-28 28H12a10 10 0 01-10-10V12A10 10 0 0112 2z" fill="#d8d5de"/>
+      <path d="M2 170v8a10 10 0 0010 10h78a28 28 0 0028-28v-8a28 28 0 01-28 28H12a10 10 0 01-10-10z" fill="#aba7b5"/>
+      <path d="M18 14h84a4 4 0 014 4v64a14 14 0 01-14 14H18a4 4 0 01-4-4V18a4 4 0 014-4z" fill="#4b4859"/>
+      <rect x="28" y="24" width="64" height="58" fill="#23281a"/>
+      <rect class="lcd" x="28" y="24" width="64" height="58"/>
+      <circle class="led" cx="21" cy="46" r="2.6"/>
+      <path d="M26 114h12v11h11v12H38v11H26v-11H15v-12h11z" fill="#2b2935"/>
+      <circle cx="75" cy="137" r="9" fill="#d3316d"/><circle cx="99" cy="126" r="9" fill="#d3316d"/>
+      <g fill="#8f8b9b"><rect x="38" y="162" width="15" height="5" rx="2.5" transform="rotate(-25 45 164)"/><rect x="59" y="162" width="15" height="5" rx="2.5" transform="rotate(-25 66 164)"/></g>
+    </svg>`,
+  cube: `
+    <svg class="console-art" viewBox="0 0 150 140" aria-hidden="true">
+      <path d="M75 6l62 28-62 28-62-28z" fill="#a693e0"/>
+      <path d="M13 34l62 28v72l-62-30z" fill="#7a63c4"/>
+      <path d="M137 34L75 62v72l62-30z" fill="#58429e"/>
+      <ellipse cx="75" cy="34" rx="33" ry="15" fill="#8e7ad0"/><ellipse cx="75" cy="34" rx="10" ry="4.6" fill="#58429e"/>
+      <circle cx="29" cy="80" r="5.5" fill="#2f2359"/><circle cx="43" cy="87" r="5.5" fill="#2f2359"/>
+    </svg>`,
+};
+
+const BOOT_MS = 1700;
+
+function bootMarkup(consoleId, title) {
+  return `<div class="device">${CONSOLE_ART[consoleId]}<div class="name">${esc(title)}</div></div>`;
+}
+
+// Kurze Konsolen-Animation beim Start eines Spiels, Tippen überspringt sie.
+// Liefert ein Promise, das am Ende der Animation erfüllt ist; hide() blendet sie aus.
+function playBoot(consoleId, title) {
   const c = CONSOLES[consoleId];
   overlay.hidden = false;
   overlay.className = 'boot';
   overlay.style.setProperty('--boot-color', c.color);
-  overlay.innerHTML = `
-    <div class="device">
-      <div class="body ${c.bootClass}">
-        <div class="screen-glow"></div>
-        <div class="led"></div>
-      </div>
-      <div class="name">${esc(c.label.toUpperCase())}</div>
-    </div>`;
-
-  let finished = false;
-  const finish = () => {
-    if (finished) return;
-    finished = true;
-    overlay.hidden = true;
-    overlay.className = 'overlay';
-    overlay.innerHTML = '';
-    overlay.onclick = null;
-    go(`#/${consoleId}`);
+  overlay.innerHTML = bootMarkup(consoleId, title);
+  const node = overlay.firstElementChild;
+  const ended = new Promise((resolve) => {
+    overlay.onclick = resolve;
+    setTimeout(resolve, matchMedia('(prefers-reduced-motion: reduce)').matches ? 300 : BOOT_MS);
+  });
+  const hide = () => {
+    if (overlay.firstElementChild === node) clearOverlay(); // inzwischen zeigt das Overlay etwas anderes
   };
-  overlay.onclick = finish; // Tippen überspringt die Animation
-  setTimeout(finish, 2700);
+  return { ended, hide };
 }
 
-// ---------- Bibliothek ----------
+function clearOverlay() {
+  overlay.hidden = true;
+  overlay.className = 'overlay';
+  overlay.innerHTML = '';
+  overlay.onclick = null;
+}
+
+// ---------- Startseite ----------
+
+const SEARCH_FROM = 8; // Suchfeld erst zeigen, wenn die Liste unübersichtlich wird
+const SHELLS = ['#a9a5b3', '#c9504f', '#4f78c4', '#d9a93b', '#4d9a78', '#8567bd'];
+
+const shotUrl = (bytes) => 'data:image/png;base64,' + toBase64(bytes);
+
+// Bild des letzten Spielstands. Spiele mit eigenem Rahmen liefern 256×224, dort wird der Rahmen weggeschnitten.
+function shotMarkup(bytes) {
+  // Breite steht im PNG-Kopf (Byte 16–19)
+  const width = (bytes[18] << 8) | bytes[19];
+  return `<img class="shot${width === 256 ? ' framed' : ''}" src="${shotUrl(bytes)}" alt="" draggable="false">`;
+}
+
+// Jedes Spiel erscheint als Modul: Farbe aus der Spiel-ID, auf dem Etikett das letzte Bild oder der Titel
+function cartArt(rom, shot) {
+  const shell = SHELLS[parseInt(rom.id.slice(0, 6), 16) % SHELLS.length];
+  return `
+    <span class="module" style="--shell:${shell}">
+      <span class="module-label">${shot ? shotMarkup(shot) : `<span class="module-title">${esc(rom.title)}</span>`}</span>
+    </span>`;
+}
+
+function launch(rom) {
+  bootNext = rom.id;
+  go(`#/play/${rom.id}`);
+}
+let bootNext = null; // dieses Spiel bekommt beim Öffnen die Startanimation
+
+let homeDraw = 0;
 
 async function renderLibrary(consoleId) {
+  const draw = ++homeDraw;
+  homeConsole = consoleId;
+  document.body.classList.remove('in-game');
   const c = CONSOLES[consoleId];
   const roms = c.core.available ? await db.listRoms(consoleId) : [];
+  const shots = Object.fromEntries(
+    await Promise.all(roms.map(async (r) => [r.id, (await db.getState(r.id, AUTO_SLOT))?.shot]))
+  );
+  if (draw !== homeDraw || currentSession || location.hash.startsWith('#/play/')) return; // inzwischen woanders
+
+  const last = roms[0]?.lastPlayed ? roms[0] : null; // Liste ist nach „zuletzt gespielt“ sortiert
 
   setView(`
-    <div class="toolbar">
-      <div class="left">
-        <button class="btn ghost" id="back">← Konsolen</button>
-      </div>
-      <div class="right">
-        <h1 style="margin:0">${esc(c.label)}</h1>
-      </div>
-      <div class="right">
-        ${consoleId === 'hh' ? '<button class="btn" id="hull">Hülle</button><button class="btn" id="cart">Modul lesen</button>' : ''}
-        <button class="btn primary" id="add" ${c.core.available ? '' : 'disabled'}>+ ROM hinzufügen</button>
-        <input type="file" id="file" accept="${c.extensions}" multiple hidden>
-      </div>
-    </div>
+    <header class="home-head">
+      <h1 class="wordmark">RetroBase</h1>
+      <button class="icon-btn" id="settings" aria-label="Einstellungen" title="Einstellungen">${icon('settings')}</button>
+    </header>
+    <nav class="tabs" aria-label="Konsole">
+      ${Object.entries(CONSOLES)
+        .map(([id, k]) => `<button data-console="${id}" ${id === consoleId ? 'aria-current="page"' : ''}>${esc(k.label)}${k.core.available ? '' : ' <small>bald</small>'}</button>`)
+        .join('')}
+    </nav>
+    <input type="file" id="file" accept="${c.extensions}" multiple hidden>
 
-    ${c.core.available ? '' : `<div class="notice">Der ${esc(c.label)}-Core ist noch nicht verfügbar. Sobald er fertig ist, kannst du hier ROMs hinzufügen.</div>`}
+    ${last ? `
+      <button class="hero" data-play="${last.id}">
+        ${cartArt(last, shots[last.id])}
+        <span class="hero-text">
+          <span class="hero-kicker">Zuletzt gespielt</span>
+          <span class="hero-title">${esc(last.title)}</span>
+          <span class="hero-meta">${fmtDate(last.lastPlayed)}</span>
+          <span class="btn primary">${icon('play')} Spielen</span>
+        </span>
+      </button>` : ''}
 
-    <input class="search" id="search" type="search" placeholder="Suchen …" ${c.core.available ? '' : 'disabled'}>
-    <ul class="rom-list" id="list"></ul>
-    <div class="notice">
-      Tastatur: ${KEYBOARD_HELP.map(([k, v]) => `<b>${esc(k)}</b> = ${esc(v)}`).join(' · ')}.
-      Gamepad wird automatisch erkannt. ROMs und Spielstände bleiben nur auf diesem Gerät.
-    </div>
+    ${roms.length ? `
+      <div class="section-head">
+        <h2>Deine Spiele</h2>
+        <button class="btn" id="add">${icon('plus')} Hinzufügen</button>
+      </div>
+      ${roms.length >= SEARCH_FROM ? '<input class="search" id="search" type="search" placeholder="Spiel suchen" aria-label="Spiel suchen">' : ''}
+      <ul class="games" id="list"></ul>` : ''}
+
+    ${c.core.available && !roms.length ? `
+      <div class="empty">
+        ${CONSOLE_ART[consoleId]}
+        <h2>Noch keine Spiele</h2>
+        <p>Lies ein eigenes Modul ein oder wähle eine Spieldatei von deinem Handy.</p>
+        ${consoleId === 'hh' ? `<button class="btn primary" id="empty-cart">${icon('cart')} Modul einlesen</button>` : ''}
+        <button class="btn" id="empty-file">${icon('file')} Datei auswählen</button>
+      </div>` : ''}
+
+    ${c.core.available ? '' : `
+      <div class="empty">
+        ${CONSOLE_ART[consoleId]}
+        <h2>${esc(c.label)} kommt später</h2>
+        <p>Sobald die Konsole läuft, findest du hier deine Spiele dafür.</p>
+      </div>`}
   `);
 
-  document.getElementById('back').onclick = () => go('#/');
+  const on = (id, fn) => {
+    const el = document.getElementById(id);
+    if (el) el.onclick = fn;
+  };
   const fileInput = document.getElementById('file');
-  document.getElementById('add').onclick = () => fileInput.click();
-  const cartBtn = document.getElementById('cart');
-  if (cartBtn) cartBtn.onclick = () => openCartReader(consoleId);
-  const hullBtn = document.getElementById('hull');
-  if (hullBtn) hullBtn.onclick = openHull;
   fileInput.onchange = () => importFiles(consoleId, fileInput.files);
+  on('settings', () => openSettings());
+  on('add', () => openAdd(consoleId));
+  on('empty-cart', () => openCartReader(consoleId));
+  on('empty-file', () => fileInput.click());
+  app.querySelectorAll('[data-console]').forEach((b) => {
+    b.onclick = () => go(`#/${b.dataset.console}`, { replace: true });
+  });
+  const hero = app.querySelector('.hero');
+  if (hero) hero.onclick = () => launch(last);
 
   const list = document.getElementById('list');
-  const search = document.getElementById('search');
-
+  if (!list) return;
   const drawList = (filter = '') => {
     const f = filter.trim().toLowerCase();
     const shown = roms.filter((r) => !f || r.title.toLowerCase().includes(f) || r.fileName.toLowerCase().includes(f));
-    if (!roms.length) {
-      list.innerHTML = `<li class="empty">Noch keine ROMs. Füge oben eine Datei hinzu.</li>`;
-      return;
-    }
-    if (!shown.length) {
-      list.innerHTML = `<li class="empty">Keine Treffer.</li>`;
-      return;
-    }
     list.innerHTML = shown
       .map(
         (r) => `
-        <li class="rom-item">
-          <div class="info">
-            <div class="title">${esc(r.title)}</div>
-            <div class="meta">${esc(r.fileName)} · ${fmtSize(r.size)} · zuletzt: ${fmtDate(r.lastPlayed)}</div>
-          </div>
-          <button class="btn" data-del="${r.id}" aria-label="Entfernen" title="Entfernen">🗑</button>
-          <button class="btn primary" data-play="${r.id}">Spielen</button>
+        <li class="game-tile">
+          <button class="tile-play" data-play="${r.id}" aria-label="${esc(r.title)} spielen">
+            ${cartArt(r, shots[r.id])}
+          </button>
+          <span class="tile-foot">
+            <span class="tile-title">${esc(r.title)}</span>
+            <button class="icon-btn small" data-more="${r.id}" aria-label="Mehr zu ${esc(r.title)}">${icon('more')}</button>
+          </span>
         </li>`
       )
-      .join('');
-    list.querySelectorAll('[data-play]').forEach((b) => (b.onclick = () => go(`#/play/${b.dataset.play}`)));
-    list.querySelectorAll('[data-del]').forEach((b) => (b.onclick = () => removeRom(consoleId, b.dataset.del)));
+      .join('') || '<li class="no-hits">Kein Spiel gefunden.</li>';
+    const byId = (id) => roms.find((r) => r.id === id);
+    list.querySelectorAll('[data-play]').forEach((b) => (b.onclick = () => launch(byId(b.dataset.play))));
+    list.querySelectorAll('[data-more]').forEach((b) => (b.onclick = () => openGameInfo(byId(b.dataset.more), shots[b.dataset.more])));
   };
-
-  search.oninput = () => drawList(search.value);
+  const search = document.getElementById('search');
+  if (search) search.oninput = () => drawList(search.value);
   drawList();
+}
+
+function openAdd(consoleId) {
+  const el = sheet({
+    title: 'Spiel hinzufügen',
+    body: `<div class="rows">
+      ${consoleId === 'hh' ? row({ id: 'add-cart', icon: 'cart', label: 'Modul einlesen', sub: 'Vom Modul-Leser per USB, mit Spielstand' }) : ''}
+      ${row({ id: 'add-file', icon: 'file', label: 'Datei auswählen', sub: `${CONSOLES[consoleId].extensions.split(',').join(' oder ')}, auch mehrere auf einmal` })}
+    </div>`,
+  });
+  const cartBtn = el.querySelector('#add-cart');
+  if (cartBtn) cartBtn.onclick = () => openCartReader(consoleId);
+  el.querySelector('#add-file').onclick = () => {
+    closeSheet();
+    document.getElementById('file').click();
+  };
+}
+
+function openGameInfo(rom, shot) {
+  const el = sheet({
+    title: rom.title,
+    body: `
+      <div class="game-info">
+        ${cartArt(rom, shot)}
+        <dl>
+          <dt>Zuletzt gespielt</dt><dd>${rom.lastPlayed ? fmtDate(rom.lastPlayed) : 'noch nie'}</dd>
+          <dt>Datei</dt><dd>${esc(rom.fileName)}, ${fmtSize(rom.size)}</dd>
+        </dl>
+      </div>
+      <button class="btn primary wide" id="gi-play">${icon('play')} Spielen</button>
+      <div class="rows">
+        ${backupRows()}
+        ${row({ id: 'gi-remove', icon: 'trash', label: 'Vom Gerät entfernen', danger: true })}
+      </div>`,
+  });
+  el.querySelector('#gi-play').onclick = () => {
+    closeSheet();
+    launch(rom);
+  };
+  bindBackupRows(el, rom);
+  el.querySelector('#gi-remove').onclick = () => removeRom(rom.console, rom.id);
 }
 
 async function importFiles(consoleId, files) {
@@ -279,8 +402,15 @@ async function importFiles(consoleId, files) {
 async function removeRom(consoleId, id) {
   const rom = await db.getRom(id);
   if (!rom) return;
-  if (!confirm(`„${rom.title}“ inkl. Spielständen von diesem Gerät entfernen?`)) return;
+  const ok = await ask({
+    title: `„${rom.title}“ entfernen?`,
+    text: 'Auch alle Spielstände dieses Spiels werden von diesem Gerät gelöscht.',
+    ok: 'Entfernen',
+    danger: true,
+  });
+  if (!ok) return;
   await db.deleteRom(id);
+  closeSheet();
   toast('Entfernt');
   renderLibrary(consoleId);
 }
@@ -309,29 +439,23 @@ async function findRomForCart(consoleId, info) {
 const sameBytes = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
 
 async function openCartReader(consoleId) {
-  const el = sheet(`
-    <h2>Modul lesen</h2>
-    <div id="cr-body"></div>
-    <div class="row"><button class="btn ghost" id="cr-close">Schließen</button></div>
-  `);
-  const body = el.querySelector('#cr-body');
   let busy = false;
+  const el = sheet({
+    title: 'Modul einlesen',
+    body: '<div id="cr-body"></div>',
+    canClose: () => {
+      if (busy) toast('Bitte warten, bis der Vorgang fertig ist');
+      return !busy;
+    },
+    onDismiss: () => renderLibrary(consoleId),
+  });
+  const body = el.querySelector('#cr-body');
   const isOpen = () => document.body.contains(body);
   const onGone = () => {
     if (!isOpen()) return cartListeners.delete(onGone);
     if (!busy) showConnect();
   };
   cartListeners.add(onGone);
-  overlay.onclick = (e) => {
-    if (e.target !== overlay || busy) return;
-    closeSheet();
-    renderLibrary(consoleId);
-  };
-  el.querySelector('#cr-close').onclick = () => {
-    if (busy) return toast('Bitte warten, bis der Vorgang fertig ist');
-    closeSheet();
-    renderLibrary(consoleId);
-  };
 
   const progress = (label) => {
     body.innerHTML = `
@@ -374,7 +498,7 @@ async function openCartReader(consoleId) {
     body.innerHTML = `
       <p>Steck den Modul-Leser (Pico mit Spielmodul) per USB an und tippe auf <b>Verbinden</b>.
       Der Browser fragt dann, ob RetroBase auf das Gerät zugreifen darf.</p>
-      <div class="row"><button class="btn primary" id="cr-connect">Verbinden</button></div>`;
+      <button class="btn primary wide" id="cr-connect">Verbinden</button>`;
     body.querySelector('#cr-connect').onclick = () =>
       task(async () => {
         body.querySelector('#cr-connect').disabled = true;
@@ -424,20 +548,18 @@ async function openCartReader(consoleId) {
     const local = await findRomForCart(consoleId, info);
     const hasSave = info.ram > 0;
     body.innerHTML = `
-      <div class="slot">
-        <div class="t">${esc(info.title || 'Unbekanntes Spiel')}</div>
-        <div class="m">${esc(info.mapper)} · Spiel ${fmtSize(info.rom)} · ${hasSave ? `Spielstand ${fmtSize(info.ram)}${info.battery ? ' mit Batterie' : ''}` : 'kein Spielstand-Speicher'}</div>
-        <div class="m">${local ? 'Schon in deiner Bibliothek' : 'Noch nicht in deiner Bibliothek'}</div>
+      <div class="cart-found">
+        <b>${esc(info.title || 'Unbekanntes Spiel')}</b>
+        <span>${local ? 'Schon in deiner Sammlung' : 'Noch nicht in deiner Sammlung'}</span>
+        <span>Spiel ${fmtSize(info.rom)}, ${hasSave ? `Spielstand ${fmtSize(info.ram)}${info.battery ? ' mit Batterie' : ''}` : 'kein Spielstand-Speicher'} (${esc(info.mapper)})</span>
       </div>
-      <div class="row" style="margin-top:10px">
-        ${local ? '<button class="btn primary" id="cr-play">Spielen</button>' : '<button class="btn primary" id="cr-dump">Spiel einlesen</button>'}
-        ${local && hasSave ? '<button class="btn" id="cr-pull">Spielstand vom Modul holen</button>' : ''}
-        ${local && hasSave ? '<button class="btn" id="cr-push">Spielstand aufs Modul schreiben</button>' : ''}
-        ${local ? '<button class="btn" id="cr-dump">Spiel neu einlesen</button>' : ''}
-      </div>
-      <div class="setting"><label><input type="checkbox" id="cr-auto" ${cartAutoStart() ? 'checked' : ''}> Eingestecktes Modul automatisch starten</label></div>
-      <p class="muted">Firmware ${esc(cartReader.firmware)} · Spielstände bleiben auf dem Modul, bis du sie ausdrücklich zurückschreibst.</p>`;
-    body.querySelector('#cr-auto').onchange = (e) => setPref('rb-cart-auto', e.target.checked);
+      ${local ? `<button class="btn primary wide" id="cr-play">${icon('play')} Spielen</button>` : `<button class="btn primary wide" id="cr-dump">${icon('backup')} Spiel einlesen</button>`}
+      ${local ? `<div class="rows">
+        ${hasSave ? row({ id: 'cr-pull', icon: 'backup', label: 'Spielstand vom Modul holen' }) : ''}
+        ${hasSave ? row({ id: 'cr-push', icon: 'restore', label: 'Spielstand aufs Modul schreiben' }) : ''}
+        ${row({ id: 'cr-dump', icon: 'restart', label: 'Spiel neu einlesen' })}
+      </div>` : ''}
+      <p class="hint">Der Spielstand auf dem Modul bleibt unverändert, bis du ihn ausdrücklich überschreibst. Firmware ${esc(cartReader.firmware)}.</p>`;
 
     const playBtn = body.querySelector('#cr-play');
     if (playBtn) playBtn.onclick = () => {
@@ -485,7 +607,7 @@ async function openCartReader(consoleId) {
       };
       await db.putRom(rom);
     }
-    let msg = `„${rom.title}“ ist in deiner Bibliothek.`;
+    let msg = `„${rom.title}“ ist jetzt in deiner Sammlung.`;
     if (info.ram > 0) msg += ' ' + (await pullSave(rom));
     done(rom, msg);
   }
@@ -495,7 +617,14 @@ async function openCartReader(consoleId) {
     const { bytes } = await cartReader.readRam(progress('Spielstand wird gelesen …'));
     const current = await db.getSave(rom.id);
     if (current && sameBytes(current.subarray(0, bytes.length), bytes)) return 'Der Spielstand ist schon auf dem neuesten Stand.';
-    if (current && !confirm('Auf diesem Handy gibt es schon einen Spielstand für dieses Spiel. Durch den Spielstand vom Modul ersetzen?')) {
+    const replace = !current || await ask({
+      title: 'Spielstand auf dem Handy ersetzen?',
+      text: 'Auf diesem Handy gibt es schon einen anderen Spielstand für dieses Spiel. Er wird durch den vom Modul ersetzt.',
+      ok: 'Ersetzen',
+      cancel: 'Behalten',
+      danger: true,
+    });
+    if (!replace) {
       return 'Der Spielstand auf dem Handy wurde behalten.';
     }
     await db.putSave(rom.id, bytes);
@@ -506,7 +635,13 @@ async function openCartReader(consoleId) {
     const save = await db.getSave(rom.id);
     if (!save) throw new Error('Auf diesem Handy gibt es noch keinen Spielstand für dieses Spiel.');
     if (save.length < info.ram) throw new Error('Der Spielstand auf dem Handy passt nicht zu diesem Modul.');
-    if (!confirm('Den Spielstand auf dem Modul mit dem vom Handy überschreiben? Der bisherige Stand des Moduls wird vorher auf dem Handy gesichert.')) return;
+    const ok = await ask({
+      title: 'Spielstand auf dem Modul überschreiben?',
+      text: 'Der bisherige Stand des Moduls wird vorher auf dem Handy gesichert.',
+      ok: 'Überschreiben',
+      danger: true,
+    });
+    if (!ok) return;
     // Bisherigen Modul-Spielstand sichern, falls etwas schiefgeht
     const old = await cartReader.readRam(progress('Spielstand vom Modul wird gesichert …'));
     await db.putSave(`${rom.id}#modul-backup`, old.bytes);
@@ -514,8 +649,8 @@ async function openCartReader(consoleId) {
     // Gegenprobe: zurücklesen und vergleichen
     const check = await cartReader.readRam(progress('Spielstand wird geprüft …'));
     const expected = save.subarray(0, info.ram);
-    const ok = info.mapper === 'MBC2' ? check.bytes.every((v, i) => (v & 0x0f) === (expected[i] & 0x0f)) : sameBytes(check.bytes, expected);
-    if (!ok) throw new Error('Der Spielstand auf dem Modul weicht nach dem Schreiben ab. Die alte Version liegt als Sicherung auf dem Handy.');
+    const same = info.mapper === 'MBC2' ? check.bytes.every((v, i) => (v & 0x0f) === (expected[i] & 0x0f)) : sameBytes(check.bytes, expected);
+    if (!same) throw new Error('Der Spielstand auf dem Modul weicht nach dem Schreiben ab. Die alte Version liegt als Sicherung auf dem Handy.');
     done(rom, 'Der Spielstand ist jetzt auf dem Modul.');
   }
 
@@ -564,7 +699,7 @@ function setCartReader(reader) {
   };
 }
 
-// Läuft höchstens einmal gleichzeitig; „Modul lesen“ wartet darauf, damit nie zwei Verbindungen entstehen.
+// Läuft höchstens einmal gleichzeitig; „Modul einlesen“ wartet darauf, damit nie zwei Verbindungen entstehen.
 function cartReconnect() {
   if (cartReader || !cartReaderSupported()) return Promise.resolve();
   if (!cartWatch.pending) {
@@ -611,8 +746,8 @@ async function checkCartStillThere(s) {
   s.cartMisses = (s.cartMisses || 0) + 1;
   if (s.cartMisses < CART_PULL_MISSES) return;
   cartWatch.lastKey = cartReader ? null : undefined; // erneutes Einstecken startet wieder
-  closeSheet();
-  go(`#/${s.consoleId}`); // endSession sichert Auto-Speicherstand und Spielstand
+  closeSheet({ resume: false });
+  exitGame(s.consoleId); // endSession sichert Auto-Speicherstand und Spielstand
   toast('Modul entfernt. Spiel beendet, Spielstand gesichert.', 3500);
 }
 
@@ -645,7 +780,7 @@ async function cartPoll() {
   if (!key || quiet) return;
   if (currentSession || !overlay.hidden) return;
   if (cartAutoStart()) cartBoot(info);
-  else toast(`Modul erkannt: ${info.title}. „Modul lesen“ zum Spielen.`);
+  else toast(`Modul erkannt: ${info.title}. Über „Hinzufügen“ kannst du es spielen.`);
 }
 
 function initCartWatch() {
@@ -668,13 +803,7 @@ async function cartBoot(info) {
   overlay.className = 'boot cart';
   overlay.style.setProperty('--boot-color', c.color);
   overlay.innerHTML = `
-    <div class="device">
-      <div class="body ${c.bootClass}">
-        <div class="screen-glow"></div>
-        <div class="led"></div>
-      </div>
-      <div class="name">${esc((info.title || 'Modul').toUpperCase())}</div>
-    </div>
+    ${bootMarkup(consoleId, info.title || 'Modul')}
     <div class="cart-boot">
       <p class="muted" id="cb-status">Modul erkannt</p>
       <div class="progress" id="cb-progress" hidden><div class="bar" id="cb-bar"></div></div>
@@ -683,10 +812,7 @@ async function cartBoot(info) {
   const status = overlay.querySelector('#cb-status');
   const finish = () => {
     cartWatch.booting = false;
-    overlay.hidden = true;
-    overlay.className = 'overlay';
-    overlay.innerHTML = '';
-    overlay.onclick = null;
+    clearOverlay();
   };
   overlay.querySelector('#cb-cancel').onclick = (e) => {
     e.stopPropagation();
@@ -708,7 +834,7 @@ async function cartBoot(info) {
       const { bytes, checksumOk } = await cartReader.readRom(onProgress);
       if (cancelled) return;
       if (checksumOk === false) {
-        throw new Error('Das Spiel wurde nicht sauber gelesen. Modul neu einstecken oder über „Modul lesen“ einlesen.');
+        throw new Error('Das Spiel wurde nicht sauber gelesen. Modul neu einstecken oder über „Hinzufügen“ einlesen.');
       }
       const id = await db.hashBytes(bytes);
       rom = (await db.getRom(id)) || {
@@ -724,7 +850,7 @@ async function cartBoot(info) {
       };
       await db.putRom(rom);
       // Beim ersten Einlesen kommt der Spielstand vom Modul mit. Einen vorhandenen Stand
-      // auf dem Handy ersetzt der Autostart nie, das geht nur über „Modul lesen“.
+      // auf dem Handy ersetzt der Autostart nie, das geht nur über „Modul einlesen“.
       if (info.ram > 0 && !(await db.getSave(rom.id))) {
         status.textContent = 'Spielstand wird kopiert …';
         const save = await cartReader.readRam(onProgress);
@@ -737,7 +863,7 @@ async function cartBoot(info) {
     status.textContent = 'Tippen zum Starten';
     await new Promise((resolve) => {
       startNow = resolve;
-      setTimeout(resolve, Math.max(0, 2700 - (Date.now() - startedAt)));
+      setTimeout(resolve, Math.max(0, 2200 - (Date.now() - startedAt)));
     });
     if (cancelled) return;
     finish();
@@ -752,8 +878,6 @@ async function cartBoot(info) {
     overlay.onclick = null;
   }
 }
-
-// ---------- Spielansicht ----------
 
 // ---------- Einstellungen (nur auf diesem Gerät) ----------
 
@@ -779,24 +903,25 @@ function setPref(key, on) {
 async function renderGame(romId) {
   const rom = await db.getRom(romId);
   if (!rom) {
-    toast('ROM nicht gefunden');
-    return go('#/');
+    toast('Spiel nicht gefunden');
+    return go('#/', { replace: true });
   }
   const c = CONSOLES[rom.console];
   const coarse = matchMedia('(pointer: coarse)').matches;
   document.body.classList.add('in-game');
 
-  overlay.hidden = true;
-  const fsButton = '<button class="btn" id="fs" title="Vollbild" aria-label="Vollbild">⛶</button>';
+  const boot = bootNext === romId ? playBoot(rom.console, rom.title) : null;
+  bootNext = null;
+  if (!boot) clearOverlay();
   setView(`
     <div class="game${coarse ? '' : ' controls-hidden'}" id="game">
       <div class="game-bar">
-        <button class="btn ghost" id="exit" aria-label="Zurück">←</button>
+        <button class="icon-btn" id="exit" aria-label="Spiel beenden" title="Spiel beenden">${icon('back')}</button>
         <div class="title">${esc(rom.title)}</div>
-        ${fsButton}
-        <button class="btn" id="ctl-toggle" title="Steuerung ein-/ausblenden" aria-label="Steuerung ein-/ausblenden">🎮</button>
-        <button class="btn" id="switch" title="Schnellwechsel">⇆</button>
-        <button class="btn" id="menu" title="Menü">☰</button>
+        <button class="icon-btn" id="hull-off" title="Hüllen-Modus ausschalten" aria-label="Hüllen-Modus ausschalten">${icon('pad')}</button>
+        <button class="icon-btn" id="mute" aria-label="Ton aus" aria-pressed="false"></button>
+        <button class="icon-btn" id="fs"></button>
+        <button class="icon-btn" id="menu" title="Menü" aria-label="Menü">${icon('menu')}</button>
       </div>
       <div class="play" id="controls">
         <div class="screen-wrap" id="screen">
@@ -805,17 +930,16 @@ async function renderGame(romId) {
         </div>
         <div class="dpad-wrap ctl">
           <div class="dpad">
-            <button class="pad-btn up" data-btn="up" aria-label="Oben">▲</button>
-            <button class="pad-btn left" data-btn="left" aria-label="Links">◀</button>
-            <div class="pad-btn center"></div>
-            <button class="pad-btn right" data-btn="right" aria-label="Rechts">▶</button>
-            <button class="pad-btn down" data-btn="down" aria-label="Unten">▼</button>
+            <button class="pad-btn up" data-btn="up" aria-label="Oben"></button>
+            <button class="pad-btn left" data-btn="left" aria-label="Links"></button>
+            <div class="center"></div>
+            <button class="pad-btn right" data-btn="right" aria-label="Rechts"></button>
+            <button class="pad-btn down" data-btn="down" aria-label="Unten"></button>
           </div>
         </div>
         <div class="pills ctl">
           <button class="pad-btn pill" data-btn="select">Select</button>
           <button class="pad-btn pill" data-btn="start">Start</button>
-          <button class="pad-btn pill" id="mute" aria-pressed="false">Ton</button>
         </div>
         <div class="ab ctl">
           <button class="pad-btn round" data-btn="b" aria-label="B">B</button>
@@ -832,15 +956,13 @@ async function renderGame(romId) {
   const controlsVisible = () => !gameEl.classList.contains('controls-hidden');
   const setControls = (visible) => gameEl.classList.toggle('controls-hidden', !visible);
 
-  document.getElementById('exit').onclick = () => go('#/' + rom.console);
-  document.getElementById('switch').onclick = () => openSwitcher(rom);
+  document.getElementById('exit').onclick = () => exitGame(rom.console);
   document.getElementById('menu').onclick = () => openMenu(rom);
-  document.getElementById('ctl-toggle').onclick = () => {
-    if (!hull.isActive()) return setControls(!controlsVisible());
-    // Handy ist nicht (mehr) in der Hülle: zurück zu den Touch-Tasten
+  // Handy ist nicht (mehr) in der Hülle: zurück zu den Touch-Tasten. Der Knopf erscheint nur im Hüllen-Modus.
+  document.getElementById('hull-off').onclick = () => {
     hull.setOn(false);
     setControls(true);
-    toast('Hüllen-Modus aus. Einschalten im Menü ☰');
+    toast('Hüllen-Modus aus. Einschalten im Menü unter Einstellungen.');
   };
 
   const cleanups = [];
@@ -850,19 +972,12 @@ async function renderGame(romId) {
   const fsBtn = document.getElementById('fs');
   const syncFs = () => {
     const on = gameEl.classList.contains('immersive');
-    fsBtn.classList.toggle('active', on);
+    fsBtn.innerHTML = icon(on ? 'shrink' : 'fullscreen');
     fsBtn.title = on ? 'Vollbild beenden' : 'Vollbild';
-  };
-  // Ton-Knopf wandert im Vollbild und im Hüllen-Modus in die Leiste oben rechts, sonst zu Select und Start
-  const placeMute = () => {
-    const inBar = gameEl.classList.contains('immersive') || hull.isActive();
-    if (inBar) gameEl.querySelector('.game-bar').insertBefore(muteBtn, document.getElementById('menu'));
-    else gameEl.querySelector('.pills').appendChild(muteBtn);
-    muteBtn.classList.toggle('bar-mute', inBar);
+    fsBtn.setAttribute('aria-label', fsBtn.title);
   };
   const setImmersive = async (on) => {
     gameEl.classList.toggle('immersive', on);
-    placeMute();
     try {
       if (on && document.fullscreenEnabled && !document.fullscreenElement) await document.documentElement.requestFullscreen();
       if (!on && document.fullscreenElement) await document.exitFullscreen();
@@ -871,11 +986,11 @@ async function renderGame(romId) {
     }
     syncFs();
   };
+  syncFs();
   fsBtn.onclick = () => setImmersive(!gameEl.classList.contains('immersive'));
   // Wird das Vollbild über den Browser beendet (z. B. Zurück-Geste), auch den Leisten-Modus zurücksetzen
   const onFsChange = () => {
     if (!document.fullscreenElement && gameEl.classList.contains('immersive')) gameEl.classList.remove('immersive');
-    placeMute();
     syncFs();
   };
   document.addEventListener('fullscreenchange', onFsChange);
@@ -885,8 +1000,8 @@ async function renderGame(romId) {
   let muted = getPref('rb-mute', false);
   const muteBtn = document.getElementById('mute');
   const applyMute = () => {
-    muteBtn.classList.toggle('active', muted);
-    muteBtn.textContent = muted ? 'Stumm' : 'Ton';
+    muteBtn.innerHTML = icon(muted ? 'muted' : 'sound');
+    muteBtn.title = muted ? 'Ton einschalten' : 'Ton ausschalten';
     muteBtn.setAttribute('aria-pressed', String(muted));
     try {
       c.core.setMuted?.(muted);
@@ -900,12 +1015,6 @@ async function renderGame(romId) {
     applyMute();
   };
   applyMute();
-
-  // Hüllen-Modus kann im laufenden Spiel an- und ausgehen (Menü, Drehen des Handys)
-  const applyHull = () => {
-    placeMute();
-    input.releaseAll();
-  };
 
   // Eingabe und Core starten
   const canvas = document.getElementById('game-canvas');
@@ -931,8 +1040,8 @@ async function renderGame(romId) {
   });
   input.start();
   cleanups.push(input.bindPadButtons(document.getElementById('controls'), hull));
-  placeMute();
-  cleanups.push(hull.onChange(applyHull));
+  // Hüllen-Modus kann im laufenden Spiel an- und ausgehen (Einstellungen, Drehen des Handys)
+  cleanups.push(hull.onChange(() => input.releaseAll()));
   hull.lockPortrait();
   cleanups.push(hull.unlockOrientation);
 
@@ -948,7 +1057,7 @@ async function renderGame(romId) {
   window.addEventListener('pointerdown', unlock, { once: true, capture: true });
   window.addEventListener('keydown', unlock, { once: true, capture: true });
 
-  currentSession = { romId, core: c.core, input, canvas, consoleId: rom.console, diag, diagEl, unlock, cleanups, cartKey: takeCartStart(romId) };
+  currentSession = { romId, core: c.core, input, canvas, consoleId: rom.console, controlsVisible, setControls, diag, diagEl, unlock, cleanups, cartKey: takeCartStart(romId) };
   if (isDiagOn()) startDiag();
   currentSession.autosave = setInterval(autoSave, AUTOSAVE_MS);
 
@@ -963,13 +1072,18 @@ async function renderGame(romId) {
         }
       },
     });
+    if (boot) await boot.ended;
+    if (currentSession?.romId !== romId) return; // während der Animation verlassen
     await c.core.load(new Uint8Array(rom.bytes), romId);
+    currentSession.loaded = true;
     await resumeAfterRecovery(romId, c.core);
     applyMute();
     await db.touchRom(romId);
   } catch (err) {
     console.error(err);
-    toast('Start fehlgeschlagen: ' + (err.message || err));
+    toast('Start fehlgeschlagen: ' + (err.message || err), 6000);
+  } finally {
+    boot?.hide();
   }
 }
 
@@ -1071,173 +1185,364 @@ async function endSession() {
   }
 }
 
-// ---------- Menü (Speichern/Laden) ----------
+// ---------- Fenster (Menü, Einstellungen, Rückfragen) ----------
 
-function sheet(html) {
+let sheetState = null; // { canClose, onDismiss, onBack, paused } solange ein Fenster offen ist
+let sheetWatcher = null;
+
+function dropWatcher() {
+  sheetWatcher?.destroy();
+  sheetWatcher = null;
+}
+
+// Zurück-Geste von Android und Esc-Taste schließen das Fenster, statt das Spiel zu beenden
+function watchBack() {
+  dropWatcher();
+  if (!('CloseWatcher' in window)) return;
+  sheetWatcher = new CloseWatcher();
+  sheetWatcher.onclose = () => {
+    sheetWatcher = null;
+    if (sheetState) stepBack();
+  };
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && sheetState && !('CloseWatcher' in window)) stepBack();
+});
+
+function stepBack() {
+  if (sheetState.onBack) sheetState.onBack();
+  else dismissSheet();
+}
+
+function dismissSheet() {
+  if (!sheetState) return;
+  if (!sheetState.canClose()) return watchBack();
+  const { onDismiss } = sheetState;
+  closeSheet();
+  onDismiss?.();
+}
+
+// Öffnet ein Fenster oder ersetzt den Inhalt des offenen. Ein laufendes Spiel hält so lange an.
+// back: Unterseite, die zur vorherigen Seite zurückführt; full: ganze Bildschirmhöhe
+function sheet({ title, body, back = null, full = false, canClose = () => true, onDismiss = null }) {
+  let paused = sheetState?.paused ?? null;
+  if (!paused && currentSession) {
+    paused = currentSession;
+    paused.input.releaseAll();
+    paused.core.pause?.().catch?.(() => {});
+  }
+  sheetState = { canClose, onDismiss, onBack: back, paused };
   overlay.hidden = false;
   overlay.className = 'overlay';
-  overlay.innerHTML = `<div class="sheet" role="dialog" aria-modal="true">${html}</div>`;
+  overlay.innerHTML = `
+    <div class="sheet${full ? ' full' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}" tabindex="-1">
+      <header class="sheet-head">
+        ${back ? `<button class="icon-btn" id="sheet-back" aria-label="Zurück">${icon('back')}</button>` : ''}
+        <h2>${esc(title)}</h2>
+        <button class="icon-btn" id="sheet-close" aria-label="Schließen">${icon('close')}</button>
+      </header>
+      ${body}
+    </div>`;
+  const el = overlay.querySelector('.sheet');
   overlay.onclick = (e) => {
-    if (e.target === overlay) closeSheet();
+    if (e.target === overlay) dismissSheet();
   };
-  return overlay.querySelector('.sheet');
+  el.querySelector('#sheet-close').onclick = dismissSheet;
+  if (back) el.querySelector('#sheet-back').onclick = back;
+  watchBack();
+  el.focus({ preventScroll: true });
+  return el;
 }
 
-function closeSheet() {
-  overlay.hidden = true;
-  overlay.innerHTML = '';
-  overlay.onclick = null;
-  if (currentSession) currentSession.input.releaseAll();
+function closeSheet({ resume = true } = {}) {
+  const paused = sheetState?.paused;
+  sheetState = null;
+  dropWatcher();
+  clearOverlay();
+  if (!currentSession) return;
+  currentSession.input.releaseAll();
+  if (resume && paused === currentSession) currentSession.core.play?.().catch?.(() => {});
 }
+
+// Rückfrage vor Schritten, die sich nicht zurücknehmen lassen
+function ask({ title, text, ok, cancel = 'Abbrechen', danger = false }) {
+  return new Promise((resolve) => {
+    const d = document.createElement('dialog');
+    d.className = 'ask';
+    d.innerHTML = `
+      <form method="dialog">
+        <h2>${esc(title)}</h2>
+        <p>${esc(text)}</p>
+        <div class="ask-actions">
+          <button class="btn" value="">${esc(cancel)}</button>
+          <button class="btn ${danger ? 'danger' : 'primary'}" value="ok">${esc(ok)}</button>
+        </div>
+      </form>`;
+    document.body.appendChild(d);
+    d.onclose = () => {
+      d.remove();
+      resolve(d.returnValue === 'ok');
+    };
+    d.showModal();
+  });
+}
+
+// ---------- Bausteine für Listen ----------
+
+const rowText = (label, sub) => `<span class="row-text"><span>${esc(label)}</span>${sub ? `<small>${esc(sub)}</small>` : ''}</span>`;
+
+function row({ id, icon: name, label, sub, value, danger = false }) {
+  return `
+    <button class="list-row${danger ? ' danger' : ''}" id="${id}">
+      ${icon(name)}${rowText(label, sub)}
+      ${value ? `<span class="row-value">${esc(value)}</span>` : ''}
+      ${danger ? '' : icon('next')}
+    </button>`;
+}
+
+const switchRow = (id, label, sub, on) => `
+  <label class="list-row">
+    ${rowText(label, sub)}
+    <input type="checkbox" role="switch" class="switch" id="${id}" ${on ? 'checked' : ''}>
+  </label>`;
+
+const sliderRow = (id, label, sub, { min, max, step, value }) => `
+  <label class="list-row slider">
+    ${rowText(label, sub)}
+    <output class="row-value" id="${id}-out">${value} %</output>
+    <input type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${value}">
+  </label>`;
+
+// ---------- Spielmenü ----------
 
 async function openMenu(rom) {
   const states = await db.listStates(rom.id);
+  if (currentSession?.romId !== rom.id) return;
   const bySlot = Object.fromEntries(states.map((s) => [s.slot, s]));
+  const controlsOn = currentSession.controlsVisible();
 
-  const el = sheet(`
-    <h2>${esc(rom.title)}</h2>
-    <p class="muted" style="margin-top:0">Spielstände auf diesem Gerät</p>
-    <div class="slot">
-      <div class="t">Automatisch</div>
-      <div class="m">${bySlot[AUTO_SLOT] ? 'gespeichert ' + fmtDate(bySlot[AUTO_SLOT].savedAt) + ' (alle 5 Min.)' : 'noch kein Auto-Speicherstand'}</div>
-      <div class="row">
-        <button class="btn" data-load="${AUTO_SLOT}" ${bySlot[AUTO_SLOT] ? '' : 'disabled'}>Laden</button>
-      </div>
-    </div>
-    <h3 class="set-title">Einstellungen</h3>
-    <div class="setting">
-      <label>Gameboy-Hülle <span class="val">${hull.isOn() ? 'an' : 'aus'}</span></label>
-      <button class="btn" id="m-hull">Hüllen-Modus</button>
-    </div>
-    <div class="setting">
-      <label for="s-vol">Lautstärke <span class="val" id="v-vol">${getSettings().volume}%</span></label>
-      <input type="range" id="s-vol" min="0" max="200" step="5" value="${getSettings().volume}">
-    </div>
-    <div class="setting">
-      <label><input type="checkbox" id="s-swap" ${getSettings().swap ? 'checked' : ''}> Kreuz rechts, A/B links</label>
-    </div>
-    <div class="setting">
-      <label for="s-size">Tastengröße</label>
-      <select id="s-size">
-        <option value="s" ${getSettings().size === 's' ? 'selected' : ''}>klein</option>
-        <option value="m" ${getSettings().size === 'm' ? 'selected' : ''}>mittel</option>
-        <option value="l" ${getSettings().size === 'l' ? 'selected' : ''}>groß</option>
-      </select>
-    </div>
-    <div class="setting">
-      <label for="s-vs">Querformat: Steuerung tiefer <span class="val" id="v-vs">${getSettings().vshift} vh</span></label>
-      <input type="range" id="s-vs" min="0" max="40" step="2" value="${getSettings().vshift}">
-    </div>
-    <div class="setting">
-      <label><input type="checkbox" id="s-auto" ${getSettings().autohide ? 'checked' : ''}> Bei Tastatur oder Controller ausblenden</label>
-    </div>
-    <div class="setting">
-      <label><input type="checkbox" id="s-frame" ${getSettings().frame ? 'checked' : ''}> Spielrahmen anzeigen (falls das Spiel einen hat)</label>
-    </div>
-    <div class="row">
-      ${SLOTS.map((n) => {
-        const s = bySlot[n];
-        return `
-        <div class="slot">
-          <div class="t">Slot ${n}</div>
-          <div class="m">${s ? 'gespeichert ' + fmtDate(s.savedAt) : 'leer'}</div>
-          <div class="row">
-            <button class="btn primary" data-save="${n}">Speichern</button>
-            <button class="btn" data-load="${n}" ${s ? '' : 'disabled'}>Laden</button>
-          </div>
-        </div>`;
-      }).join('')}
-    </div>
-    <h3 class="set-title">Sicherung</h3>
-    <p class="muted" style="margin-top:0">Spielstände als Datei auf dem Gerät sichern oder wieder einspielen.</p>
-    <div class="row">
-      <button class="btn" id="m-export">Sicherung speichern</button>
-      <button class="btn" id="m-import">Sicherung laden</button>
-      <input type="file" id="m-file" accept=".json,application/json" hidden>
-    </div>
-    <div class="row">
-      <button class="btn" id="m-diag">Diagnose ${isDiagOn() ? 'ausblenden' : 'einblenden'}</button>
-      <button class="btn" id="m-reset">Neustart</button>
-      <button class="btn" id="m-switch">Spiel wechseln</button>
-      <button class="btn" id="m-library">Zur Bibliothek</button>
-      <button class="btn ghost" id="m-close">Schließen</button>
-    </div>
-  `);
+  const slotRow = (n) => {
+    const s = bySlot[n];
+    const auto = n === AUTO_SLOT;
+    return `
+      <li class="slot">
+        <span class="slot-pic">${s?.shot ? shotMarkup(s.shot) : ''}</span>
+        <span class="row-text">
+          <span>${auto ? 'Automatisch' : `Platz ${n}`}</span>
+          <small>${s ? fmtDate(s.savedAt) : auto ? 'alle 5 Minuten' : 'leer'}</small>
+        </span>
+        ${s ? `<button class="btn" data-load="${n}">Laden</button>` : ''}
+        ${auto ? '' : `<button class="btn" data-save="${n}">Speichern</button>`}
+      </li>`;
+  };
+  const tile = (id, name, label) => `<button class="tile" id="${id}">${icon(name)}<span>${label}</span></button>`;
 
-  el.querySelectorAll('[data-save]').forEach((b) => (b.onclick = () => saveSlot(rom, Number(b.dataset.save))));
+  const el = sheet({
+    title: rom.title,
+    body: `
+      <button class="btn primary wide" id="m-resume">${icon('play')} Weiterspielen</button>
+      <h3>Spielstände</h3>
+      <ul class="slots">${[AUTO_SLOT, ...SLOTS].map(slotRow).join('')}</ul>
+      <div class="tiles">
+        ${tile('m-switch', 'swap', 'Spiel wechseln')}
+        ${tile('m-settings', 'settings', 'Einstellungen')}
+        ${tile('m-backup', 'backup', 'Sicherung')}
+        ${hull.isActive() ? '' : tile('m-controls', 'pad', controlsOn ? 'Tasten ausblenden' : 'Tasten einblenden')}
+        ${tile('m-reset', 'restart', 'Neu starten')}
+        ${tile('m-exit', 'exit', 'Spiel beenden')}
+      </div>`,
+  });
+  const back = () => openMenu(rom);
+
+  el.querySelectorAll('[data-save]').forEach((b) => {
+    b.onclick = async () => {
+      const n = Number(b.dataset.save);
+      const old = bySlot[n];
+      const ok = !old || (await ask({
+        title: `Platz ${n} überschreiben?`,
+        text: `Der bisherige Spielstand (${fmtDate(old.savedAt)}) wird ersetzt.`,
+        ok: 'Überschreiben',
+      }));
+      if (ok) saveSlot(rom, n);
+    };
+  });
   el.querySelectorAll('[data-load]').forEach((b) => (b.onclick = () => loadSlot(rom, Number(b.dataset.load))));
-  el.querySelector('#m-reset').onclick = async () => {
+  const on = (id, fn) => {
+    const b = el.querySelector(id);
+    if (b) b.onclick = fn;
+  };
+  on('#m-resume', () => closeSheet());
+  on('#m-switch', () => openSwitcher(rom, back));
+  on('#m-settings', () => openSettings(back));
+  on('#m-backup', () => openBackup(rom, back));
+  on('#m-controls', () => {
+    currentSession?.setControls(!controlsOn);
+    closeSheet();
+  });
+  on('#m-reset', async () => {
+    const ok = await ask({
+      title: 'Spiel neu starten?',
+      text: 'Es beginnt wieder beim Titelbild. Was du seit dem letzten Speichern gespielt hast, geht verloren.',
+      ok: 'Neu starten',
+    });
+    if (!ok) return;
     closeSheet();
     await currentSession?.core.load(new Uint8Array(rom.bytes), rom.id);
-    toast('Neustart');
+  });
+  on('#m-exit', () => {
+    closeSheet({ resume: false });
+    exitGame(rom.console);
+  });
+}
+
+async function openSwitcher(current, back) {
+  const roms = (await db.listRoms(current.console)).filter((r) => r.id !== current.id);
+  const el = sheet({
+    title: 'Spiel wechseln',
+    back,
+    body: `
+      ${roms.length >= SEARCH_FROM ? '<input class="search" id="sw-search" type="search" placeholder="Spiel suchen" aria-label="Spiel suchen">' : ''}
+      <div class="rows" id="sw-list"></div>`,
+  });
+  const list = el.querySelector('#sw-list');
+  const draw = (filter = '') => {
+    const f = filter.trim().toLowerCase();
+    list.innerHTML = roms
+      .filter((r) => !f || r.title.toLowerCase().includes(f))
+      .map((r) => row({ id: `sw-${r.id}`, icon: 'cart', label: r.title, sub: r.lastPlayed ? fmtDate(r.lastPlayed) : 'noch nie gespielt' }))
+      .join('') || `<p class="hint">${roms.length ? 'Kein Spiel gefunden.' : 'Du hast noch kein anderes Spiel.'}</p>`;
+    list.querySelectorAll('button').forEach((b) => {
+      b.onclick = () => {
+        closeSheet({ resume: false });
+        go(`#/play/${b.id.slice(3)}`);
+      };
+    });
   };
-  el.querySelector('#m-diag').onclick = () => {
-    const on = !isDiagOn();
-    setDiagOn(on);
-    if (on) startDiag();
-    else stopDiag();
-    closeSheet();
+  const search = el.querySelector('#sw-search');
+  if (search) search.oninput = () => draw(search.value);
+  draw();
+}
+
+const backupRows = () => `
+  ${row({ id: 'b-export', icon: 'backup', label: 'Spielstände sichern', sub: 'Als Datei auf dem Gerät ablegen' })}
+  ${row({ id: 'b-import', icon: 'restore', label: 'Sicherung einspielen', sub: 'Ersetzt die Plätze, die in der Datei stehen' })}
+  <input type="file" id="b-file" accept=".json,application/json" hidden>`;
+
+function bindBackupRows(el, rom) {
+  const file = el.querySelector('#b-file');
+  el.querySelector('#b-export').onclick = () => exportStates(rom);
+  el.querySelector('#b-import').onclick = () => file.click();
+  file.onchange = () => {
+    const f = file.files?.[0];
+    file.value = '';
+    if (f) importStates(rom, f);
   };
-  // Einstellungen wirken sofort auf die laufende Spielansicht
-  const gameNode = () => document.getElementById('game');
-  el.querySelector('#s-vol').oninput = (e) => {
+}
+
+function openBackup(rom, back) {
+  const el = sheet({ title: 'Sicherung', back, body: `<div class="rows">${backupRows()}</div>` });
+  bindBackupRows(el, rom);
+}
+
+// ---------- Einstellungen ----------
+// Eine Seite für alles, erreichbar von der Startseite und aus dem Spielmenü. Änderungen wirken sofort.
+
+function openSettings(back = null) {
+  const s = getSettings();
+  const here = () => openSettings(back);
+  const hullState = !hull.isCalibrated() ? 'Einrichten' : hull.isOn() ? 'An' : 'Aus';
+  const el = sheet({
+    title: 'Einstellungen',
+    back,
+    full: true,
+    body: `
+      <h3>Steuerung</h3>
+      <div class="rows">
+        ${row({ id: 's-hull', icon: 'hull', label: 'Gameboy-Hülle', sub: 'Echte Tasten statt Touch-Tasten', value: hullState })}
+        <div class="list-row">
+          ${rowText('Tastengröße')}
+          <span class="segmented" role="radiogroup" aria-label="Tastengröße">
+            ${[['s', 'Klein'], ['m', 'Mittel'], ['l', 'Groß']]
+              .map(([v, label]) => `<label><input type="radio" name="s-size" value="${v}" ${s.size === v ? 'checked' : ''}><span>${label}</span></label>`)
+              .join('')}
+          </span>
+        </div>
+        ${switchRow('s-swap', 'Seiten tauschen', 'Steuerkreuz rechts, A und B links', s.swap)}
+        ${switchRow('s-auto', 'Tasten automatisch ausblenden', 'Sobald du Tastatur oder Controller benutzt', s.autohide)}
+        ${sliderRow('s-vs', 'Tasten im Querformat tiefer setzen', '', { min: 0, max: 40, step: 2, value: s.vshift })}
+      </div>
+      <h3>Bild und Ton</h3>
+      <div class="rows">
+        ${sliderRow('s-vol', 'Lautstärke', '', { min: 0, max: 200, step: 5, value: s.volume })}
+        ${switchRow('s-frame', 'Spielrahmen anzeigen', 'Bei Spielen, die einen eigenen Rahmen mitbringen', s.frame)}
+      </div>
+      <h3>Modul-Leser</h3>
+      <div class="rows">
+        ${switchRow('s-cart', 'Modul automatisch starten', 'Das Spiel beginnt, sobald du ein Modul einsteckst', cartAutoStart())}
+      </div>
+      <h3>Hilfe</h3>
+      <div class="rows">
+        ${row({ id: 's-keys', icon: 'keyboard', label: 'Tastatur und Controller' })}
+        ${switchRow('s-diag', 'Diagnose im Spiel anzeigen', 'Zählt die erkannten Tastendrücke', isDiagOn())}
+      </div>
+      <p class="hint">RetroBase ${APP_VERSION}. Spiele und Spielstände bleiben nur auf diesem Gerät.</p>`,
+  });
+
+  const $ = (sel) => el.querySelector(sel);
+  const save = (patch) => {
+    saveSettings(patch);
+    applyLayout(document.getElementById('game'));
+  };
+  $('#s-hull').onclick = () => openHull(here);
+  $('#s-keys').onclick = () => openKeys(here);
+  el.querySelectorAll('[name="s-size"]').forEach((r) => (r.onchange = () => save({ size: r.value })));
+  $('#s-swap').onchange = (e) => save({ swap: e.target.checked });
+  $('#s-auto').onchange = (e) => save({ autohide: e.target.checked });
+  $('#s-frame').onchange = (e) => save({ frame: e.target.checked });
+  $('#s-vs').oninput = (e) => {
+    $('#s-vs-out').textContent = `${e.target.value} %`;
+    save({ vshift: Number(e.target.value) });
+  };
+  $('#s-vol').oninput = (e) => {
     const v = Number(e.target.value);
-    el.querySelector('#v-vol').textContent = v + '%';
-    saveSettings({ volume: v });
+    $('#s-vol-out').textContent = `${v} %`;
+    save({ volume: v });
     currentSession?.core.setVolume?.(v / 100);
   };
-  el.querySelector('#s-swap').onchange = (e) => {
-    saveSettings({ swap: e.target.checked });
-    applyLayout(gameNode());
+  $('#s-cart').onchange = (e) => setPref('rb-cart-auto', e.target.checked);
+  $('#s-diag').onchange = (e) => {
+    setDiagOn(e.target.checked);
+    if (e.target.checked) startDiag();
+    else stopDiag();
   };
-  el.querySelector('#s-size').onchange = (e) => {
-    saveSettings({ size: e.target.value });
-    applyLayout(gameNode());
-  };
-  el.querySelector('#s-vs').oninput = (e) => {
-    const v = Number(e.target.value);
-    el.querySelector('#v-vs').textContent = v + ' vh';
-    saveSettings({ vshift: v });
-    applyLayout(gameNode());
-  };
-  el.querySelector('#s-auto').onchange = (e) => {
-    saveSettings({ autohide: e.target.checked });
-  };
-  el.querySelector('#s-frame').onchange = (e) => {
-    saveSettings({ frame: e.target.checked });
-    applyLayout(gameNode());
-  };
-  el.querySelector('#m-hull').onclick = openHull;
-  el.querySelector('#m-export').onclick = () => exportStates(rom);
-  el.querySelector('#m-import').onclick = () => el.querySelector('#m-file').click();
-  el.querySelector('#m-file').onchange = (e) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (file) importStates(rom, file);
-  };
-  el.querySelector('#m-switch').onclick = () => openSwitcher(rom);
-  el.querySelector('#m-library').onclick = () => {
-    closeSheet();
-    go('#/' + rom.console);
-  };
-  el.querySelector('#m-close').onclick = closeSheet;
+}
+
+function openKeys(back) {
+  sheet({
+    title: 'Tastatur und Controller',
+    back,
+    full: true,
+    body: `
+      <dl class="keys">${KEYBOARD_HELP.map(([k, v]) => `<dt>${esc(v)}</dt><dd>${k.split(' / ').map((x) => `<kbd>${esc(x)}</kbd>`).join(' oder ')}</dd>`).join('')}</dl>
+      <p class="hint">Einen Controller erkennt RetroBase von selbst, sobald du ihn verbindest und eine Taste drückst.</p>`,
+  });
 }
 
 // ---------- Hüllen-Modus ----------
 
-function openHull() {
+function openHull(back) {
   const ready = hull.isCalibrated();
-  const el = sheet(`
-    <h2>Hüllen-Modus</h2>
-    <p class="muted" style="margin-top:0">Für die Gameboy-Hülle mit echten Tasten: Du drückst einmal jede Taste,
-    danach weiß RetroBase, wo sie auf deinem Handy liegt. Das Spielbild rückt über die Blende.</p>
-    ${ready ? `<div class="setting"><label><input type="checkbox" id="h-on" ${hull.isOn() ? 'checked' : ''}> Hüllen-Modus an</label></div>` : ''}
-    <div class="row" style="margin-top:12px">
-      <button class="btn ${ready ? '' : 'primary'}" id="h-setup">${ready ? 'Tasten neu einlernen' : 'Tasten einlernen'}</button>
-      <button class="btn ghost" id="h-close">Schließen</button>
-    </div>
-  `);
-  overlay.classList.add('top'); // unten würde die Blende das Fenster verdecken
+  const el = sheet({
+    title: 'Gameboy-Hülle',
+    back,
+    full: true,
+    body: `
+      <p>Für die Hülle mit echten Tasten: Du drückst einmal jede Taste, danach weiß RetroBase, wo sie auf deinem Handy liegt.
+      Das Spielbild rückt dann über die Blende.</p>
+      ${ready ? `<div class="rows">${switchRow('h-on', 'Hüllen-Modus', 'Ausschalten, wenn das Handy nicht in der Hülle steckt', hull.isOn())}</div>` : ''}
+      <button class="btn wide ${ready ? '' : 'primary'}" id="h-setup">${ready ? 'Tasten neu einlernen' : 'Tasten einlernen'}</button>`,
+  });
   const toggle = el.querySelector('#h-on');
   if (toggle) toggle.onchange = () => {
     hull.setOn(toggle.checked);
@@ -1245,13 +1550,12 @@ function openHull() {
     else hull.unlockOrientation();
   };
   el.querySelector('#h-setup').onclick = startHullSetup;
-  el.querySelector('#h-close').onclick = closeSheet;
 }
 
 function startHullSetup() {
   if (!matchMedia('(orientation: portrait)').matches) return toast('Bitte das Handy hochkant halten');
-  const session = currentSession;
-  session?.core.pause?.().catch?.(() => {});
+  // Das Spiel ist schon angehalten, weil das Fenster davor offen war. closeSheet() lässt es weiterlaufen.
+  dropWatcher();
   overlay.className = 'hull-setup';
   overlay.onclick = null;
   // Eigenes Element, damit beim Schließen von außen keine Listener am Overlay hängen bleiben
@@ -1260,7 +1564,6 @@ function startHullSetup() {
   hull.runSetup(root, (saved) => {
     overlay.className = 'overlay';
     closeSheet();
-    if (session && session === currentSession) session.core.play?.().catch?.(() => {});
     if (!saved) return;
     if (currentSession) hull.lockPortrait();
     toast('Hüllen-Modus ist an');
@@ -1271,10 +1574,10 @@ function startHullSetup() {
 // Wird vom Timer ohne Argument und beim Beenden mit der Sitzung aufgerufen
 async function autoSave(session = currentSession) {
   const s = session;
-  if (!s) return;
+  if (!s?.loaded) return; // sonst landet der Stand des vorherigen Spiels hier
   try {
     const state = await s.core.createState();
-    await db.putState(s.romId, AUTO_SLOT, state);
+    await db.putState(s.romId, AUTO_SLOT, state, Date.now(), s.core.screenshot?.());
     s.autosaveAt = Date.now();
   } catch (err) {
     console.warn('Auto-Speicherstand fehlgeschlagen', err);
@@ -1285,10 +1588,9 @@ async function saveSlot(rom, slot) {
   if (!currentSession) return;
   try {
     const state = await currentSession.core.createState();
-    await db.putState(rom.id, slot, state);
-    await currentSession.core.play();
+    await db.putState(rom.id, slot, state, Date.now(), currentSession.core.screenshot?.());
     closeSheet();
-    toast(`Gespeichert in Slot ${slot}`);
+    toast(`Auf Platz ${slot} gespeichert`);
   } catch (err) {
     console.error(err);
     toast('Speichern fehlgeschlagen');
@@ -1298,11 +1600,11 @@ async function saveSlot(rom, slot) {
 async function loadSlot(rom, slot) {
   if (!currentSession) return;
   const rec = await db.getState(rom.id, slot);
-  if (!rec) return toast('Slot ist leer');
+  if (!rec) return toast('Dieser Platz ist leer');
   try {
     await currentSession.core.restoreState(rec.state);
     closeSheet();
-    toast(`Slot ${slot} geladen`);
+    toast(slot === AUTO_SLOT ? 'Automatischen Stand geladen' : `Platz ${slot} geladen`);
   } catch (err) {
     console.error(err);
     toast('Laden fehlgeschlagen');
@@ -1392,43 +1694,6 @@ async function importStates(rom, file) {
   toast(count ? `${count} Stände wiederhergestellt` : 'Keine gültigen Spielstände in der Datei');
 }
 
-// ---------- Schnellwechsel ----------
-
-async function openSwitcher(current) {
-  const roms = await db.listRoms(current.console);
-  const el = sheet(`
-    <h2>Spiel wechseln</h2>
-    <input class="search" id="sw-search" type="search" placeholder="Suchen …">
-    <ul class="rom-list" id="sw-list"></ul>
-  `);
-
-  const list = el.querySelector('#sw-list');
-  const draw = (filter = '') => {
-    const f = filter.trim().toLowerCase();
-    const shown = roms.filter((r) => !f || r.title.toLowerCase().includes(f));
-    list.innerHTML = shown
-      .map(
-        (r) => `
-        <li class="rom-item" data-id="${r.id}" style="cursor:pointer;${r.id === current.id ? 'outline:2px solid var(--accent)' : ''}">
-          <div class="info">
-            <div class="title">${esc(r.title)}</div>
-            <div class="meta">${r.id === current.id ? 'läuft gerade' : 'zuletzt: ' + fmtDate(r.lastPlayed)}</div>
-          </div>
-        </li>`
-      )
-      .join('') || `<li class="empty">Keine Treffer.</li>`;
-    list.querySelectorAll('[data-id]').forEach((li) => {
-      li.onclick = () => {
-        if (li.dataset.id === current.id) return closeSheet();
-        closeSheet();
-        go(`#/play/${li.dataset.id}`);
-      };
-    });
-  };
-  el.querySelector('#sw-search').oninput = (e) => draw(e.target.value);
-  draw();
-}
-
 // ---------- Start ----------
 
 // Beim Verlassen der App (Home-Taste, Tab-Wechsel) das laufende Spiel anhalten und Ton abschalten.
@@ -1444,7 +1709,7 @@ document.addEventListener('visibilitychange', () => {
     }
   } else if (resumeOnShow) {
     resumeOnShow = false;
-    s.core.play?.().catch?.(() => {});
+    if (!sheetState) s.core.play?.().catch?.(() => {}); // bei offenem Menü bleibt das Spiel angehalten
   }
 });
 

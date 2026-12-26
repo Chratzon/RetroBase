@@ -50,6 +50,7 @@ export function createInput({ onChange, onSource }) {
   // ----- Tastatur -----
   function isTyping(target) {
     const tag = target && target.tagName;
+    if (target?.closest?.('#overlay, dialog')) return true; // Menüs mit der Tastatur bedienbar lassen
     return tag === 'INPUT' || tag === 'TEXTAREA' || (target && target.isContentEditable);
   }
 

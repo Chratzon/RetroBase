@@ -199,6 +199,21 @@ export const handheldCore = {
     return data.slice();
   },
 
+  // Aktuelles Spielbild als PNG (für die Vorschaubilder), null wenn das nicht geht
+  screenshot() {
+    try {
+      const name = 'retrobase.png';
+      const path = `${paths.screenshotsPath}/${name}`;
+      if (!requireModule().screenshot(name)) return null;
+      const data = mod.FS.readFile(path).slice();
+      mod.FS.unlink(path);
+      return data;
+    } catch (e) {
+      console.warn('Vorschaubild fehlgeschlagen', e);
+      return null;
+    }
+  },
+
   async restoreState(bytes) {
     const m = requireModule();
     m.FS.writeFile(statePath(), bytes);
