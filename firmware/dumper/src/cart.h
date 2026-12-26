@@ -36,12 +36,12 @@ typedef bool (*cart_sink_fn)(const uint8_t *data, size_t len, void *ctx);
 // return true, or return false to abort.
 typedef bool (*cart_source_fn)(uint8_t *data, size_t len, void *ctx);
 
-extern const uint8_t cart_nintendo_logo[48];
+extern const uint8_t cart_header_logo[48];
 
 void cart_read_header(cart_info_t *info);
 const char *cart_mapper_name(mapper_t m);
 
-// Dumps the whole ROM. *sum receives the Game Boy global checksum computed
+// Dumps the whole ROM. *sum receives the global checksum computed
 // over the dump (all bytes except 0x14E/0x14F), compare with
 // info->global_checksum.
 bool cart_dump_rom(const cart_info_t *info, cart_sink_fn sink, void *ctx, uint16_t *sum);

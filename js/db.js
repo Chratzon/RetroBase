@@ -3,7 +3,9 @@
 //   roms   – Schlüssel: id (SHA-256 der ROM-Bytes). Felder: id, console, title, fileName, size, bytes, addedAt, lastPlayed
 //   states – Schlüssel: "<romId>:<slot>". Felder: key, romId, slot, savedAt, state, shot (PNG-Bytes oder null)
 //   saves  – Schlüssel: romId. Felder: romId, data (Battery-Save/SRAM als Bytes)
-//            "<romId>#modul-backup": Spielstand eines Moduls, bevor der Modul-Leser ihn überschrieben hat
+//            "<romId>#modul-sync": was zuletzt auf dem Modul lag (siehe cartsave.js). Felder: base, pending
+//            "<romId>#sicherung-<Zeit>": gesicherter Stand vom Modul oder Handy. Felder: data, origin, savedAt
+//            "<romId>#modul-backup": dasselbe aus Versionen vor 0.8.0
 
 const DB_NAME = 'retrobase';
 const DB_VERSION = 2;
@@ -97,10 +99,18 @@ export async function touchRom(id) {
   }
 }
 
-export async function deleteRom(id) {
+// Nur das Spiel löschen, alle Spielstände bleiben. Beim nächsten Einlesen passen sie wieder (gleiche ID).
+export async function deleteRomOnly(id) {
   await run('roms', 'readwrite', (store) => store.delete(id));
+}
+
+// Alles, was in „saves“ zusätzlich zum Spielstand zu diesem Spiel gehört
+const extraSaves = (romId) => IDBKeyRange.bound(`${romId}#`, `${romId}#\uffff`);
+
+export async function deleteRom(id) {
+  await deleteRomOnly(id);
   await run('saves', 'readwrite', (store) => store.delete(id));
-  await run('saves', 'readwrite', (store) => store.delete(`${id}#modul-backup`)); // Sicherung vom Modul-Leser
+  await run('saves', 'readwrite', (store) => store.delete(extraSaves(id)));
   const states = await listStates(id);
   await Promise.all(states.map((s) => deleteState(s.key)));
 }
@@ -137,6 +147,33 @@ export async function putSave(romId, data) {
   await run('saves', 'readwrite', (store) => store.put({ romId, data }));
 }
 
+// ---------- Abgleich mit dem Modul (siehe cartsave.js) ----------
+
+export async function getCartSync(romId) {
+  return (await getOne('saves', `${romId}#modul-sync`)) || null;
+}
+
+export async function putCartSync(romId, { base, pending }) {
+  await run('saves', 'readwrite', (store) => store.put({ romId: `${romId}#modul-sync`, base, pending }));
+}
+
+// Gesicherte Stände, neueste zuerst
+export async function listSaveBackups(romId) {
+  const recs = await run('saves', 'readonly', (store) => store.getAll(extraSaves(romId)));
+  return recs
+    .filter((r) => r.data)
+    .map((r) => ({ key: r.romId, data: r.data, origin: r.origin || 'cart', savedAt: r.savedAt || 0 }))
+    .sort((a, b) => b.savedAt - a.savedAt);
+}
+
+// Legt eine Sicherung an, wenn es diesen Stand noch nicht als Sicherung gibt. origin: 'cart' oder 'phone'
+export async function addSaveBackup(romId, data, origin) {
+  const old = await listSaveBackups(romId);
+  if (old.some((b) => b.data.length === data.length && b.data.every((v, i) => v === data[i]))) return;
+  const savedAt = Math.max(Date.now(), (old[0]?.savedAt || 0) + 1); // Schlüssel muss eindeutig sein
+  await run('saves', 'readwrite', (store) => store.put({ romId: `${romId}#sicherung-${savedAt}`, data, origin, savedAt }));
+}
+
 // ---------- Hilfsfunktionen ----------
 
 export async function hashBytes(bytes) {
@@ -144,7 +181,7 @@ export async function hashBytes(bytes) {
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-// Liest den Titel aus dem Header (Offset 0x134–0x143) (Offset 0x134–0x143).
+// Liest den Titel aus dem Header (Offset 0x134–0x143).
 export function readHeaderTitle(bytes) {
   if (bytes.length < 0x144) return null;
   let title = '';

@@ -1,4 +1,4 @@
-// Hüllen-Modus: Die 3D-gedruckte Gameboy-Hülle drückt mit echten Tasten auf das Display.
+// Hüllen-Modus: Die 3D-gedruckte Hülle drückt mit echten Tasten auf das Display.
 // Man drückt einmal jede Taste der Hülle, die App merkt sich die Stelle und erkennt sie danach wieder.
 // Dadurch passt dieselbe Hülle zu unterschiedlich großen Handys.
 //

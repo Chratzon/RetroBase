@@ -4,16 +4,15 @@
 import * as db from './db.js';
 import { createInput, KEYBOARD_HELP } from './input.js';
 import { handheldCore } from './cores/handheld.js';
-import { cubeCore } from './cores/cube.js';
 import * as hull from './hull.js';
 import { icon } from './icons.js';
 import { CartReader, isSupported as cartReaderSupported, onReaderPlugged } from './cartreader.js';
+import * as cartsave from './cartsave.js';
 
-const APP_VERSION = '0.7.0';
+const APP_VERSION = '0.8.0';
 
 const CONSOLES = {
   hh: { core: handheldCore, label: 'Handheld', color: '#d4f25a', extensions: '.gb,.gbc' },
-  cube: { core: cubeCore, label: 'Cube', color: '#8e7ad0', extensions: '.iso,.gcm,.rvz' },
 };
 
 const SLOTS = [1, 2, 3];
@@ -133,24 +132,17 @@ window.addEventListener('hashchange', render);
 
 const CONSOLE_ART = {
   hh: `
-    <svg class="console-art" viewBox="0 0 120 190" aria-hidden="true">
-      <path d="M12 2h96a10 10 0 0110 10v148a28 28 0 01-28 28H12a10 10 0 01-10-10V12A10 10 0 0112 2z" fill="#5d5376"/>
-      <path d="M2 170v8a10 10 0 0010 10h78a28 28 0 0028-28v-8a28 28 0 01-28 28H12a10 10 0 01-10-10z" fill="#3d3550"/>
-      <path d="M18 14h84a4 4 0 014 4v64a14 14 0 01-14 14H18a4 4 0 01-4-4V18a4 4 0 014-4z" fill="#17131f"/>
-      <rect x="28" y="24" width="64" height="58" fill="#2c3315"/>
-      <rect class="lcd" x="28" y="24" width="64" height="58"/>
-      <circle class="led" cx="21" cy="46" r="2.6"/>
-      <path d="M26 114h12v11h11v12H38v11H26v-11H15v-12h11z" fill="#fbf7f2"/>
-      <circle cx="75" cy="137" r="9" fill="#ff3d7f"/><circle cx="99" cy="126" r="9" fill="#ff3d7f"/>
-      <g fill="#8e85a6"><rect x="38" y="162" width="15" height="5" rx="2.5" transform="rotate(-25 45 164)"/><rect x="59" y="162" width="15" height="5" rx="2.5" transform="rotate(-25 66 164)"/></g>
-    </svg>`,
-  cube: `
-    <svg class="console-art" viewBox="0 0 150 140" aria-hidden="true">
-      <path d="M75 6l62 28-62 28-62-28z" fill="#a693e0"/>
-      <path d="M13 34l62 28v72l-62-30z" fill="#7a63c4"/>
-      <path d="M137 34L75 62v72l62-30z" fill="#58429e"/>
-      <ellipse cx="75" cy="34" rx="33" ry="15" fill="#8e7ad0"/><ellipse cx="75" cy="34" rx="10" ry="4.6" fill="#58429e"/>
-      <circle cx="29" cy="80" r="5.5" fill="#2f2359"/><circle cx="43" cy="87" r="5.5" fill="#2f2359"/>
+    <svg class="console-art" viewBox="0 0 210 112" aria-hidden="true">
+      <path d="M38 6h134a36 36 0 0136 36v28a36 36 0 01-36 36c-12 0-18-8-30-8H68c-12 0-18 8-30 8A36 36 0 012 70V42A36 36 0 0138 6z" fill="#3d3550"/>
+      <path d="M38 2h134a36 36 0 0136 36v28a36 36 0 01-36 36c-12 0-18-8-30-8H68c-12 0-18 8-30 8A36 36 0 012 66V38A36 36 0 0138 2z" fill="#5d5376"/>
+      <rect x="58" y="12" width="94" height="72" rx="9" fill="#17131f"/>
+      <rect x="65" y="19" width="80" height="58" rx="3" fill="#2c3315"/>
+      <rect class="lcd" x="65" y="19" width="80" height="58" rx="3"/>
+      <circle class="led" cx="181" cy="25" r="2.6"/>
+      <circle cx="31" cy="50" r="17" fill="#3d3550"/>
+      <path d="M31 37l5 7h-10zM31 63l5-7h-10zM18 50l7-5v10zM44 50l-7-5v10z" fill="#fbf7f2"/>
+      <circle cx="170" cy="58" r="8" fill="#ff3d7f"/><circle cx="190" cy="45" r="8" fill="#ff3d7f"/>
+      <g fill="#8e85a6"><rect x="24" y="80" width="14" height="5" rx="2.5"/><rect x="172" y="80" width="14" height="5" rx="2.5"/></g>
     </svg>`,
 };
 
@@ -222,7 +214,7 @@ async function renderLibrary(consoleId) {
   homeConsole = consoleId;
   document.body.classList.remove('in-game');
   const c = CONSOLES[consoleId];
-  const roms = c.core.available ? await db.listRoms(consoleId) : [];
+  const roms = await db.listRoms(consoleId);
   const shots = Object.fromEntries(
     await Promise.all(roms.map(async (r) => [r.id, (await db.getState(r.id, AUTO_SLOT))?.shot]))
   );
@@ -235,11 +227,12 @@ async function renderLibrary(consoleId) {
       <h1 class="wordmark">RetroBase</h1>
       <button class="icon-btn" id="settings" aria-label="Einstellungen" title="Einstellungen">${icon('settings')}</button>
     </header>
+    ${Object.keys(CONSOLES).length > 1 ? `
     <nav class="tabs" aria-label="Konsole">
       ${Object.entries(CONSOLES)
-        .map(([id, k]) => `<button data-console="${id}" ${id === consoleId ? 'aria-current="page"' : ''}>${esc(k.label)}${k.core.available ? '' : ' <small>bald</small>'}</button>`)
+        .map(([id, k]) => `<button data-console="${id}" ${id === consoleId ? 'aria-current="page"' : ''}>${esc(k.label)}</button>`)
         .join('')}
-    </nav>
+    </nav>` : ''}
     <input type="file" id="file" accept="${c.extensions}" multiple hidden>
 
     ${last ? `
@@ -261,20 +254,13 @@ async function renderLibrary(consoleId) {
       ${roms.length >= SEARCH_FROM ? '<input class="search" id="search" type="search" placeholder="Spiel suchen" aria-label="Spiel suchen">' : ''}
       <ul class="games" id="list"></ul>` : ''}
 
-    ${c.core.available && !roms.length ? `
+    ${roms.length ? '' : `
       <div class="empty">
         ${CONSOLE_ART[consoleId]}
         <h2>Noch keine Spiele</h2>
         <p>Lies ein eigenes Modul ein oder wähle eine Spieldatei von deinem Handy.</p>
         ${consoleId === 'hh' ? `<button class="btn primary" id="empty-cart">${icon('cart')} Modul einlesen</button>` : ''}
         <button class="btn" id="empty-file">${icon('file')} Datei auswählen</button>
-      </div>` : ''}
-
-    ${c.core.available ? '' : `
-      <div class="empty">
-        ${CONSOLE_ART[consoleId]}
-        <h2>${esc(c.label)} kommt später</h2>
-        <p>Sobald die Konsole läuft, findest du hier deine Spiele dafür.</p>
       </div>`}
   `);
 
@@ -404,7 +390,7 @@ async function removeRom(consoleId, id) {
   if (!rom) return;
   const ok = await ask({
     title: `„${rom.title}“ entfernen?`,
-    text: 'Auch alle Spielstände dieses Spiels werden von diesem Gerät gelöscht.',
+    text: 'Auch alle Spielstände dieses Spiels werden von diesem Gerät gelöscht, ebenso die gesicherten Stände von deinem Modul.',
     ok: 'Entfernen',
     danger: true,
   });
@@ -435,8 +421,6 @@ async function findRomForCart(consoleId, info) {
   }
   return null;
 }
-
-const sameBytes = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
 
 async function openCartReader(consoleId) {
   let busy = false;
@@ -516,8 +500,10 @@ async function openCartReader(consoleId) {
   }
 
   async function showCart() {
-    if (!cartReader) return showConnect();
     body.innerHTML = '<p class="muted">Modul wird erkannt …</p>';
+    await cartIdle(); // wird gerade noch ein Spielstand aufs Modul geschrieben?
+    if (!isOpen()) return;
+    if (!cartReader) return showConnect();
     let info;
     try {
       info = await cartReader.info();
@@ -539,7 +525,7 @@ async function openCartReader(consoleId) {
           log.hidden = false;
           log.textContent = 'Prüfe …';
           const res = await cartReader.test();
-          log.textContent = res.lines.join('\n');
+          log.textContent = res.lines.join('\n').replace(/Nintendo-Logo/g, 'Modul-Kennung'); // Wortlaut der Firmware bis 1.2.0
         });
       return;
     }
@@ -547,6 +533,7 @@ async function openCartReader(consoleId) {
     cartWatch.lastKey = cartKey(info); // dieses Modul nicht danach noch automatisch starten
     const local = await findRomForCart(consoleId, info);
     const hasSave = info.ram > 0;
+    const backups = local && hasSave ? (await db.listSaveBackups(local.id)).filter((b) => cartsave.cartPart(b.data, info)) : [];
     body.innerHTML = `
       <div class="cart-found">
         <b>${esc(info.title || 'Unbekanntes Spiel')}</b>
@@ -557,9 +544,10 @@ async function openCartReader(consoleId) {
       ${local ? `<div class="rows">
         ${hasSave ? row({ id: 'cr-pull', icon: 'backup', label: 'Spielstand vom Modul holen' }) : ''}
         ${hasSave ? row({ id: 'cr-push', icon: 'restore', label: 'Spielstand aufs Modul schreiben' }) : ''}
-        ${row({ id: 'cr-dump', icon: 'restart', label: 'Spiel neu einlesen' })}
+        ${backups.length ? row({ id: 'cr-old', icon: 'restart', label: 'Gesicherte Stände', sub: 'Einen früheren Stand zurück aufs Modul schreiben' }) : ''}
+        ${row({ id: 'cr-dump', icon: 'cart', label: 'Spiel neu einlesen' })}
       </div>` : ''}
-      <p class="hint">Der Spielstand auf dem Modul bleibt unverändert, bis du ihn ausdrücklich überschreibst. Firmware ${esc(cartReader.firmware)}.</p>`;
+      <p class="hint">${cartSaveOn() ? 'Beim Spielen wird der Spielstand aufs Modul gesichert, abschaltbar in den Einstellungen. Der Stand davor bleibt auf dem Handy gesichert.' : 'Der Spielstand auf dem Modul bleibt unverändert, bis du ihn ausdrücklich überschreibst.'} Firmware ${esc(cartReader.firmware)}.</p>`;
 
     const playBtn = body.querySelector('#cr-play');
     if (playBtn) playBtn.onclick = () => {
@@ -568,9 +556,11 @@ async function openCartReader(consoleId) {
     };
     body.querySelector('#cr-dump').onclick = () => task(() => dumpGame(info));
     const pull = body.querySelector('#cr-pull');
-    if (pull) pull.onclick = () => task(() => pullSave(local).then((msg) => done(local, msg)));
+    if (pull) pull.onclick = () => task(() => pullSave(local, info).then((msg) => done(local, msg)));
     const push = body.querySelector('#cr-push');
     if (push) push.onclick = () => task(() => pushSave(local, info));
+    const oldBtn = body.querySelector('#cr-old');
+    if (oldBtn) oldBtn.onclick = () => showBackups(local, info, backups);
   }
 
   async function dumpGame(info, force = false) {
@@ -608,18 +598,18 @@ async function openCartReader(consoleId) {
       await db.putRom(rom);
     }
     let msg = `„${rom.title}“ ist jetzt in deiner Sammlung.`;
-    if (info.ram > 0) msg += ' ' + (await pullSave(rom));
+    if (info.ram > 0) msg += ' ' + (await pullSave(rom, info));
     done(rom, msg);
   }
 
   // Spielstand vom Modul aufs Handy. Fragt nach, bevor ein anderer Spielstand ersetzt wird.
-  async function pullSave(rom) {
+  async function pullSave(rom, info) {
     const { bytes } = await cartReader.readRam(progress('Spielstand wird gelesen …'));
     const current = await db.getSave(rom.id);
-    if (current && sameBytes(current.subarray(0, bytes.length), bytes)) return 'Der Spielstand ist schon auf dem neuesten Stand.';
+    if (current && cartsave.sameBytes(cartsave.cartPart(current, info) || current, bytes)) return 'Der Spielstand ist schon auf dem neuesten Stand.';
     const replace = !current || await ask({
       title: 'Spielstand auf dem Handy ersetzen?',
-      text: 'Auf diesem Handy gibt es schon einen anderen Spielstand für dieses Spiel. Er wird durch den vom Modul ersetzt.',
+      text: 'Auf diesem Handy gibt es schon einen anderen Spielstand für dieses Spiel. Er wird durch den vom Modul ersetzt und vorher gesichert.',
       ok: 'Ersetzen',
       cancel: 'Behalten',
       danger: true,
@@ -627,14 +617,15 @@ async function openCartReader(consoleId) {
     if (!replace) {
       return 'Der Spielstand auf dem Handy wurde behalten.';
     }
-    await db.putSave(rom.id, bytes);
+    await cartsave.useCart(db, rom.id, info, bytes);
     return 'Der Spielstand vom Modul wurde übernommen.';
   }
 
   async function pushSave(rom, info) {
     const save = await db.getSave(rom.id);
     if (!save) throw new Error('Auf diesem Handy gibt es noch keinen Spielstand für dieses Spiel.');
-    if (save.length < info.ram) throw new Error('Der Spielstand auf dem Handy passt nicht zu diesem Modul.');
+    const data = cartsave.cartPart(save, info);
+    if (!data) throw new Error('Der Spielstand auf dem Handy passt nicht zu diesem Modul.');
     const ok = await ask({
       title: 'Spielstand auf dem Modul überschreiben?',
       text: 'Der bisherige Stand des Moduls wird vorher auf dem Handy gesichert.',
@@ -642,16 +633,44 @@ async function openCartReader(consoleId) {
       danger: true,
     });
     if (!ok) return;
-    // Bisherigen Modul-Spielstand sichern, falls etwas schiefgeht
-    const old = await cartReader.readRam(progress('Spielstand vom Modul wird gesichert …'));
-    await db.putSave(`${rom.id}#modul-backup`, old.bytes);
-    await cartReader.writeRam(save.subarray(0, info.ram), progress('Spielstand wird aufs Modul geschrieben …'));
-    // Gegenprobe: zurücklesen und vergleichen
-    const check = await cartReader.readRam(progress('Spielstand wird geprüft …'));
-    const expected = save.subarray(0, info.ram);
-    const same = info.mapper === 'MBC2' ? check.bytes.every((v, i) => (v & 0x0f) === (expected[i] & 0x0f)) : sameBytes(check.bytes, expected);
-    if (!same) throw new Error('Der Spielstand auf dem Modul weicht nach dem Schreiben ab. Die alte Version liegt als Sicherung auf dem Handy.');
+    await overwriteCart(rom, info, data);
     done(rom, 'Der Spielstand ist jetzt auf dem Modul.');
+  }
+
+  // Erst sichern, dann schreiben und prüfen
+  async function overwriteCart(rom, info, data) {
+    progress('Spielstand vom Modul wird gesichert …');
+    const { cart } = await cartsave.compare(cartReader, db, rom.id, info);
+    await cartsave.allowOverwrite(db, rom.id, cart);
+    await cartsave.writeCart(cartReader, db, rom.id, info, data, {
+      onProgress: progress('Spielstand wird aufs Modul geschrieben …'),
+      backup: true,
+    });
+  }
+
+  function showBackups(rom, info, backups) {
+    body.innerHTML = `
+      <p>Gesichert, bevor RetroBase sie ersetzt hat. Tippe auf einen Stand, um ihn aufs Modul zurückzuschreiben.</p>
+      <div class="rows">
+        ${backups.map((b, i) => row({ id: `cr-b${i}`, icon: 'restore', label: b.savedAt ? fmtDate(b.savedAt) : 'Ältere Sicherung', sub: b.origin === 'phone' ? 'Stand vom Handy' : 'Stand vom Modul' })).join('')}
+      </div>
+      <button class="btn wide" id="cr-back">Zurück zum Modul</button>`;
+    body.querySelector('#cr-back').onclick = showCart;
+    backups.forEach((b, i) => {
+      body.querySelector(`#cr-b${i}`).onclick = () =>
+        task(async () => {
+          const ok = await ask({
+            title: 'Diesen Stand zurückholen?',
+            text: 'Er gilt danach auf dem Modul und auf dem Handy. Die jetzigen Stände werden vorher gesichert.',
+            ok: 'Zurückholen',
+          });
+          if (!ok) return;
+          const data = cartsave.cartPart(b.data, info);
+          await overwriteCart(rom, info, data);
+          await cartsave.useCart(db, rom.id, info, data);
+          done(rom, 'Der frühere Stand ist wieder auf dem Modul und auf dem Handy.');
+        });
+    });
   }
 
   function done(rom, msg) {
@@ -679,14 +698,33 @@ async function openCartReader(consoleId) {
 // ---------- Modul automatisch erkennen und starten ----------
 // Ein schon einmal freigegebener Modul-Leser wird ohne Nachfrage verbunden (beim Öffnen der App
 // und beim Anstecken). Danach fragt die App alle paar Sekunden, welches Modul steckt. Ein neu
-// erkanntes Modul startet wie beim Game Boy: kurze Startanimation, dann läuft das Spiel.
+// erkanntes Modul startet von selbst: kurze Startanimation, dann läuft das Spiel.
 
 const CART_POLL_MS = 2000;
 const cartWatch = { pending: null, lastKey: undefined, booting: false };
 const cartListeners = new Set(); // werden aufgerufen, wenn der Leser getrennt wird
 
-const cartKey = (info) => (info?.logo ? `${info.title}|${info.globalChecksum}` : null);
+const { cartKey } = cartsave;
+const romKey = (rom) => `${db.readHeaderTitle(rom.bytes) || ''}|${(rom.bytes[0x14e] << 8) | rom.bytes[0x14f]}`;
 const cartAutoStart = () => getPref('rb-cart-auto', true);
+const cartSaveOn = () => getPref('rb-cart-save', true);
+const cartPurgeOn = () => getPref('rb-cart-purge', false);
+
+// Abläufe aus mehreren Befehlen (prüfen, lesen, schreiben) dürfen sich nicht vermischen.
+let cartBusy = null;
+
+async function cartIdle() {
+  while (cartBusy) await cartBusy;
+}
+
+async function cartTask(fn) {
+  await cartIdle();
+  const work = (async () => fn())();
+  cartBusy = work.then(() => {}, () => {}).then(() => {
+    cartBusy = null;
+  });
+  return work;
+}
 
 function setCartReader(reader) {
   cartReader = reader;
@@ -741,32 +779,38 @@ async function checkCartStillThere(s) {
   if (currentSession !== s) return;
   if (present) {
     s.cartMisses = 0;
+    await syncCart(s);
     return;
   }
   s.cartMisses = (s.cartMisses || 0) + 1;
   if (s.cartMisses < CART_PULL_MISSES) return;
   cartWatch.lastKey = cartReader ? null : undefined; // erneutes Einstecken startet wieder
-  closeSheet({ resume: false });
-  exitGame(s.consoleId); // endSession sichert Auto-Speicherstand und Spielstand
-  toast('Modul entfernt. Spiel beendet, Spielstand gesichert.', 3500);
-}
-
-async function cartPoll() {
-  if (currentSession?.cartKey) {
-    if (!cartWatch.checking) {
-      cartWatch.checking = true;
-      try {
-        await checkCartStillThere(currentSession);
-      } finally {
-        cartWatch.checking = false;
-      }
-    }
+  const open = s.sync && cartSaveOn() && hasUnsynced(s);
+  s.sync = null;
+  s.cartKey = null;
+  const later = open ? ' Beim nächsten Einstecken kommt der neueste Stand aufs Modul.' : '';
+  if (!s.fromCart && !cartPurgeOn()) {
+    toast(`Modul entfernt. Das Spiel läuft weiter, gespeichert wird auf dem Handy.${later}`, 3500);
     return;
   }
+  closeSheet({ resume: false });
+  exitGame(s.consoleId); // endSession sichert Auto-Speicherstand und Spielstand
+  toast(`Modul entfernt. Spiel beendet, Spielstand auf dem Handy gesichert.${later}`, 3500);
+}
+
+function cartPoll() {
+  if (!cartBusy && !cartWatch.booting) cartTask(pollOnce).catch((err) => console.warn('Modul-Leser', err));
+}
+
+async function pollOnce() {
+  if (currentSession?.cartKey) return checkCartStillThere(currentSession);
   // Nicht stören, solange ein Spiel läuft, ein Fenster offen ist oder gerade gestartet wird
-  if (!cartReader || cartWatch.booting) return;
-  // Läuft schon ein Spiel (z. B. nach Neuladen der Seite), das steckende Modul nur merken, nicht starten
   const quiet = currentSession || !overlay.hidden;
+  if (!cartReader) {
+    if (!quiet && !cartWatch.pending) await purgeTick(null);
+    return;
+  }
+  // Läuft schon ein Spiel (z. B. nach Neuladen der Seite), das steckende Modul nur merken, nicht starten
   if (quiet && cartWatch.lastKey !== undefined) return;
   let info;
   try {
@@ -775,12 +819,130 @@ async function cartPoll() {
     return;
   }
   const key = cartKey(info);
+  if (!quiet) await purgeTick(key);
   if (key === cartWatch.lastKey) return;
   cartWatch.lastKey = key;
   if (!key || quiet) return;
   if (currentSession || !overlay.hidden) return;
   if (cartAutoStart()) cartBoot(info);
   else toast(`Modul erkannt: ${info.title}. Über „Hinzufügen“ kannst du es spielen.`);
+}
+
+// ---------- Spielstand beim Spielen aufs Modul sichern ----------
+// Die Regeln dafür stehen in cartsave.js. s.sync gibt es nur, wenn der Abgleich beim Start geklappt hat.
+
+const CART_SAVE_GAP_MS = 10 * 1000; // manche Spiele nutzen den Speicher auch zum Rechnen
+const CART_SAVE_TRIES = 3;
+
+// Vor dem Laden: Handy und Modul auf denselben Stand bringen
+async function prepareCartSave(s) {
+  if (!s.cartKey || !cartSaveOn()) return;
+  try {
+    await cartTask(async () => {
+      const info = await cartReader.info();
+      if (cartKey(info) !== s.cartKey || !cartsave.canAutoSave(info)) return;
+      const { kind, cart, phone } = await cartsave.compare(cartReader, db, s.romId, info);
+      if (kind === 'cart') {
+        await cartsave.useCart(db, s.romId, info, cart);
+      } else if (kind === 'phone') {
+        await cartsave.writeCart(cartReader, db, s.romId, info, phone);
+      } else if (kind === 'conflict') {
+        const choice = await choose({
+          title: 'Welcher Spielstand soll gelten?',
+          text: 'Auf dem Modul liegt ein anderer Spielstand als auf dem Handy. Beide werden vorher gesichert, es geht nichts verloren.',
+          options: [['cart', 'Vom Modul'], ['phone', 'Vom Handy']],
+        });
+        if (currentSession !== s) return;
+        if (choice === 'cart') await cartsave.useCart(db, s.romId, info, cart);
+        else if (choice === 'phone') {
+          await db.addSaveBackup(s.romId, phone, 'phone');
+          await cartsave.allowOverwrite(db, s.romId, cart);
+          await cartsave.writeCart(cartReader, db, s.romId, info, phone);
+        } else {
+          toast('Es gilt der Stand vom Handy. Das Modul bleibt unverändert.', 3500);
+          return;
+        }
+      }
+      s.sync = { info, synced: cartsave.cartPart(await db.getSave(s.romId), info), last: null, at: Date.now(), wroteAt: 0, fails: 0, backup: false };
+    });
+  } catch (err) {
+    console.warn('Abgleich mit dem Modul fehlgeschlagen', err);
+    toast(`Der Spielstand wird diesmal nur auf dem Handy gesichert. ${err.message || ''}`, 5000);
+  }
+}
+
+function currentCartPart(s) {
+  if (!s.loaded || !s.sync) return null; // vor dem Laden liefert der Core noch den Stand des vorherigen Spiels
+  return cartsave.cartPart(s.core.getSave(), s.sync.info);
+}
+
+function hasUnsynced(s) {
+  const data = currentCartPart(s);
+  return !!data && !cartsave.sameBytes(data, s.sync.synced);
+}
+
+// Schreibt den Spielstand, wenn er sich geändert hat und das Spiel gerade nicht mehr daran schreibt.
+// now: sofort, weil das Spiel angehalten ist oder endet; onPhone: auf dem Handy ist er schon gesichert
+async function syncCart(s, { now = false, onPhone = false } = {}) {
+  if (!s.sync || !cartReader || !cartSaveOn()) return;
+  const { sync } = s;
+  const data = currentCartPart(s);
+  if (!data) return;
+  const settled = sync.last && cartsave.sameBytes(sync.last, data);
+  sync.last = data;
+  if (cartsave.sameBytes(data, sync.synced)) return;
+  if (!now && (!settled || Date.now() - sync.wroteAt < CART_SAVE_GAP_MS)) return;
+  try {
+    // Erst auf dem Handy festhalten, dann aufs Modul: So gibt es immer einen vollständigen Stand
+    if (!onPhone) await db.putSave(s.romId, s.core.getSave());
+    await cartsave.writeCart(cartReader, db, s.romId, sync.info, data, { backup: sync.backup });
+    if (!sync.wroteAt) toast('Spielstand aufs Modul gesichert');
+    sync.synced = data;
+    sync.at = sync.wroteAt = Date.now();
+    sync.backup = false;
+    sync.fails = 0;
+  } catch (err) {
+    console.warn('Spielstand nicht aufs Modul gesichert', err);
+    if (!err.foreign && ++sync.fails < CART_SAVE_TRIES) return; // beim nächsten Mal nochmal
+    s.sync = null;
+    toast(`Der Spielstand wird nur noch auf dem Handy gesichert. ${err.message || ''}`, 5000);
+  }
+}
+
+// ---------- Eingelesene Spiele beim Abziehen löschen ----------
+// Gelöscht wird nur das Spiel, nie ein Spielstand, und nur Spiele, die vom Modul stammen.
+
+async function cartRomsWithout(key) {
+  const out = [];
+  for (const consoleId of Object.keys(CONSOLES)) {
+    for (const meta of await db.listRoms(consoleId)) {
+      if (meta.source !== 'cart') continue;
+      const rom = await db.getRom(meta.id);
+      if (rom && romKey(rom) !== key) out.push(meta);
+    }
+  }
+  return out;
+}
+
+// Erst wenn zweimal hintereinander dasselbe steckt (oder nichts), damit ein Wackler nichts löscht.
+// Läuft auch nach dem Öffnen der App, falls das Modul in der Zwischenzeit gezogen wurde.
+async function purgeTick(key) {
+  if (!cartPurgeOn() || cartWatch.purgedFor === key) return;
+  if (cartWatch.purgeSeen !== key) {
+    cartWatch.purgeSeen = key;
+    return;
+  }
+  const roms = await cartRomsWithout(key);
+  if (currentSession || !overlay.hidden || cartWatch.booting) return;
+  for (const rom of roms) await db.deleteRomOnly(rom.id);
+  cartWatch.purgedFor = key;
+  if (!roms.length) return;
+  toast(`${roms.length === 1 ? `„${roms[0].title}“` : `${roms.length} Spiele`} vom Handy gelöscht. Die Spielstände bleiben.`, 3500);
+  if (!currentSession && !location.hash.startsWith('#/play/')) renderLibrary(homeConsole);
+}
+
+function purgeAgain() {
+  cartWatch.purgedFor = cartWatch.purgeSeen = undefined;
 }
 
 function initCartWatch() {
@@ -1057,7 +1219,11 @@ async function renderGame(romId) {
   window.addEventListener('pointerdown', unlock, { once: true, capture: true });
   window.addEventListener('keydown', unlock, { once: true, capture: true });
 
-  currentSession = { romId, core: c.core, input, canvas, consoleId: rom.console, controlsVisible, setControls, diag, diagEl, unlock, cleanups, cartKey: takeCartStart(romId) };
+  const startKey = takeCartStart(romId);
+  // Aus der Sammlung gestartet, aber das passende Modul steckt: auch dann den Spielstand dort sichern
+  const cartIn = cartReader && cartWatch.lastKey === romKey(rom) ? cartWatch.lastKey : null;
+  const session = { romId, core: c.core, input, canvas, consoleId: rom.console, controlsVisible, setControls, diag, diagEl, unlock, cleanups, cartKey: startKey || cartIn, fromCart: !!startKey, sync: null };
+  currentSession = session;
   if (isDiagOn()) startDiag();
   currentSession.autosave = setInterval(autoSave, AUTOSAVE_MS);
 
@@ -1072,10 +1238,11 @@ async function renderGame(romId) {
         }
       },
     });
+    await prepareCartSave(session);
     if (boot) await boot.ended;
-    if (currentSession?.romId !== romId) return; // während der Animation verlassen
+    if (currentSession !== session) return; // während der Animation verlassen
     await c.core.load(new Uint8Array(rom.bytes), romId);
-    currentSession.loaded = true;
+    session.loaded = true;
     await resumeAfterRecovery(romId, c.core);
     applyMute();
     await db.touchRom(romId);
@@ -1183,6 +1350,16 @@ async function endSession() {
   } catch (e) {
     console.warn(e);
   }
+  purgeAgain();
+  // Den letzten Stand noch aufs Modul bringen. Er wird jetzt festgehalten, bevor ein anderes Spiel lädt.
+  if (s.cartKey && s.sync && s.loaded) {
+    try {
+      const last = s.core.getSave();
+      cartTask(() => syncCart({ ...s, core: { getSave: () => last } }, { now: true, onPhone: true }));
+    } catch (e) {
+      console.warn(e);
+    }
+  }
 }
 
 // ---------- Fenster (Menü, Einstellungen, Rückfragen) ----------
@@ -1288,6 +1465,28 @@ function ask({ title, text, ok, cancel = 'Abbrechen', danger = false }) {
   });
 }
 
+// Auswahl zwischen gleichwertigen Möglichkeiten. Liefert den Wert oder '' beim Schließen.
+function choose({ title, text, options }) {
+  return new Promise((resolve) => {
+    const d = document.createElement('dialog');
+    d.className = 'ask';
+    d.innerHTML = `
+      <form method="dialog">
+        <h2>${esc(title)}</h2>
+        <p>${esc(text)}</p>
+        <div class="ask-actions">
+          ${options.map(([value, label]) => `<button class="btn" value="${value}">${esc(label)}</button>`).join('')}
+        </div>
+      </form>`;
+    document.body.appendChild(d);
+    d.onclose = () => {
+      d.remove();
+      resolve(d.returnValue);
+    };
+    d.showModal();
+  });
+}
+
 // ---------- Bausteine für Listen ----------
 
 const rowText = (label, sub) => `<span class="row-text"><span>${esc(label)}</span>${sub ? `<small>${esc(sub)}</small>` : ''}</span>`;
@@ -1344,6 +1543,7 @@ async function openMenu(rom) {
       <button class="btn primary wide" id="m-resume">${icon('play')} Weiterspielen</button>
       <h3>Spielstände</h3>
       <ul class="slots">${[AUTO_SLOT, ...SLOTS].map(slotRow).join('')}</ul>
+      ${currentSession.sync && cartSaveOn() ? `<p class="hint">Was du im Spiel selbst speicherst, liegt auch auf dem Modul. Stand: ${fmtDate(currentSession.sync.at)}</p>` : ''}
       <div class="tiles">
         ${tile('m-switch', 'swap', 'Spiel wechseln')}
         ${tile('m-settings', 'settings', 'Einstellungen')}
@@ -1459,7 +1659,7 @@ function openSettings(back = null) {
     body: `
       <h3>Steuerung</h3>
       <div class="rows">
-        ${row({ id: 's-hull', icon: 'hull', label: 'Gameboy-Hülle', sub: 'Echte Tasten statt Touch-Tasten', value: hullState })}
+        ${row({ id: 's-hull', icon: 'hull', label: 'Hülle mit Tasten', sub: 'Echte Tasten statt Touch-Tasten', value: hullState })}
         <div class="list-row">
           ${rowText('Tastengröße')}
           <span class="segmented" role="radiogroup" aria-label="Tastengröße">
@@ -1480,6 +1680,8 @@ function openSettings(back = null) {
       <h3>Modul-Leser</h3>
       <div class="rows">
         ${switchRow('s-cart', 'Modul automatisch starten', 'Das Spiel beginnt, sobald du ein Modul einsteckst', cartAutoStart())}
+        ${switchRow('s-cart-save', 'Spielstand aufs Modul sichern', 'Laufend beim Spielen. Der Stand davor bleibt auf dem Handy gesichert', cartSaveOn())}
+        ${switchRow('s-cart-purge', 'Spiel beim Abziehen löschen', 'Gilt für eingelesene Module. Spielstände bleiben auf dem Handy', cartPurgeOn())}
       </div>
       <h3>Hilfe</h3>
       <div class="rows">
@@ -1511,6 +1713,28 @@ function openSettings(back = null) {
     currentSession?.core.setVolume?.(v / 100);
   };
   $('#s-cart').onchange = (e) => setPref('rb-cart-auto', e.target.checked);
+  $('#s-cart-save').onchange = (e) => {
+    setPref('rb-cart-save', e.target.checked);
+    if (e.target.checked && currentSession?.cartKey && !currentSession.sync) toast('Gilt ab dem nächsten Start des Spiels');
+  };
+  $('#s-cart-purge').onchange = async (e) => {
+    const box = e.target;
+    if (box.checked) {
+      const n = (await cartRomsWithout(cartReader ? cartWatch.lastKey : null)).length;
+      const ok = !n || (await ask({
+        title: n === 1 ? 'Ein Spiel wird gelöscht' : `${n} Spiele werden gelöscht`,
+        text: 'Eingelesene Spiele, deren Modul gerade nicht steckt, werden vom Handy entfernt. Die Spielstände bleiben. Zum Spielen steckst du das Modul wieder ein.',
+        ok: 'Einschalten',
+        danger: true,
+      }));
+      if (!ok) {
+        box.checked = false;
+        return;
+      }
+    }
+    setPref('rb-cart-purge', box.checked);
+    purgeAgain();
+  };
   $('#s-diag').onchange = (e) => {
     setDiagOn(e.target.checked);
     if (e.target.checked) startDiag();
@@ -1534,11 +1758,11 @@ function openKeys(back) {
 function openHull(back) {
   const ready = hull.isCalibrated();
   const el = sheet({
-    title: 'Gameboy-Hülle',
+    title: 'Hülle mit Tasten',
     back,
     full: true,
     body: `
-      <p>Für die Hülle mit echten Tasten: Du drückst einmal jede Taste, danach weiß RetroBase, wo sie auf deinem Handy liegt.
+      <p>Du drückst einmal jede Taste, danach weiß RetroBase, wo sie auf deinem Handy liegt.
       Das Spielbild rückt dann über die Blende.</p>
       ${ready ? `<div class="rows">${switchRow('h-on', 'Hüllen-Modus', 'Ausschalten, wenn das Handy nicht in der Hülle steckt', hull.isOn())}</div>` : ''}
       <button class="btn wide ${ready ? '' : 'primary'}" id="h-setup">${ready ? 'Tasten neu einlernen' : 'Tasten einlernen'}</button>`,
@@ -1603,6 +1827,8 @@ async function loadSlot(rom, slot) {
   if (!rec) return toast('Dieser Platz ist leer');
   try {
     await currentSession.core.restoreState(rec.state);
+    // Der geladene Stand kann älter sein: Was jetzt auf dem Modul liegt, vor dem Ersetzen sichern
+    if (currentSession.sync) currentSession.sync.backup = true;
     closeSheet();
     toast(slot === AUTO_SLOT ? 'Automatischen Stand geladen' : `Platz ${slot} geladen`);
   } catch (err) {
@@ -1706,6 +1932,7 @@ document.addEventListener('visibilitychange', () => {
     if (!resumeOnShow) {
       resumeOnShow = true;
       s.core.pause?.().catch?.(() => {});
+      if (s.sync) cartTask(() => syncCart(s, { now: true })); // vielleicht wird gleich das Modul gezogen
     }
   } else if (resumeOnShow) {
     resumeOnShow = false;

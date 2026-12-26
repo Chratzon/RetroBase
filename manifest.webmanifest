@@ -2,7 +2,7 @@
   "id": "./?app=retrobase",
   "name": "RetroBase",
   "short_name": "RetroBase",
-  "description": "PWA-Retro-Emulator für Handheld-Spiele (Cube folgt)",
+  "description": "PWA-Retro-Emulator für Handheld-Spiele",
   "start_url": "./?app=retrobase",
   "scope": "./",
   "display": "standalone",

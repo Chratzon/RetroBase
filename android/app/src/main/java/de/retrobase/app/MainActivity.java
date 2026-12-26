@@ -49,7 +49,7 @@ public class MainActivity extends Activity {
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setDatabaseEnabled(true);
-        // Ton darf ohne Antippen starten, wie beim Game Boy
+        // Ton darf ohne Antippen starten
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setUserAgentString(s.getUserAgentString() + " RetroBaseApp/" + BuildConfigInfo.VERSION);
 
