@@ -21,7 +21,7 @@
 //   HELP               -> command list (German), OK
 //   BOOTSEL            -> OK, then reboots into the UF2 bootloader
 //
-// FORCE skips the Nintendo logo check (for bootlegs or debugging).
+// FORCE skips the header logo check (for bootlegs or debugging).
 
 #include <ctype.h>
 #include <stdarg.h>
@@ -38,7 +38,7 @@
 #include "crc32.h"
 #include "usb_descriptors.h"
 
-#define FW_VERSION "1.2.0"
+#define FW_VERSION "1.2.1"
 #define USB_TIMEOUT_US (3 * 1000 * 1000)
 
 #ifdef PICO_DEFAULT_LED_PIN
@@ -154,7 +154,7 @@ static bool source_usb(uint8_t *data, size_t len, void *ctx) {
 static bool read_cart(cart_info_t *info, bool force) {
     cart_read_header(info);
     if (!info->logo_ok && !force) {
-        say("ERR Kein Modul erkannt (Nintendo-Logo falsch). Mit TEST pruefen.");
+        say("ERR Kein Modul erkannt (Modul-Kennung falsch). Mit TEST pruefen.");
         return false;
     }
     return true;
@@ -280,7 +280,7 @@ static int faulty_index(int i, int kind, int a, int b) {
 static bool logo_matches_addr_fault(const uint8_t *got, int kind, int a, int b) {
     for (int i = 0; i < 48; i++) {
         int idx = faulty_index(i, kind, a, b);
-        if (idx < 0 || got[i] != cart_nintendo_logo[idx]) return false;
+        if (idx < 0 || got[i] != cart_header_logo[idx]) return false;
     }
     return true;
 }
@@ -302,7 +302,7 @@ static void cmd_test(void) {
         say("Achtung: Zwei Lesevorgaenge ergeben unterschiedliche Werte. Wackelkontakt oder fehlende Masse?");
 
     if (info.logo_ok) {
-        say("Nintendo-Logo: ok. Header-Pruefsumme: %s", info.header_checksum_ok ? "ok" : "FALSCH");
+        say("Modul-Kennung: ok. Header-Pruefsumme: %s", info.header_checksum_ok ? "ok" : "FALSCH");
         say("Modul: \"%s\", %s, ROM %lu KB, RAM %lu KB%s", info.title, cart_mapper_name(info.mapper),
             (unsigned long)info.rom_size / 1024, (unsigned long)info.ram_size / 1024,
             info.has_battery ? ", mit Batterie" : "");
@@ -312,7 +312,7 @@ static void cmd_test(void) {
     }
 
     const uint8_t *got = &info.header[4];
-    say("Nintendo-Logo: FALSCH. Moegliche Ursachen:");
+    say("Modul-Kennung: FALSCH. Moegliche Ursachen:");
     bool found = false;
 
     // Same read with weak pull-ups on D0-D7: bytes the cartridge really
@@ -356,7 +356,7 @@ static void cmd_test(void) {
         for (int a = 0; a < 8; a++)
             for (int b = a + 1; b < 8; b++) {
                 bool match = true;
-                for (int i = 0; i < 48 && match; i++) match = got[i] == swap_bits(cart_nintendo_logo[i], a, b);
+                for (int i = 0; i < 48 && match; i++) match = got[i] == swap_bits(cart_header_logo[i], a, b);
                 if (match) {
                     say("- D%d und D%d sind vertauscht (Schacht-Pins %d und %d)", a, b, 22 + a, 22 + b);
                     found = true;

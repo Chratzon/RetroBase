@@ -1,4 +1,4 @@
-# RetroBase Modul-Leser: Pico 2 firmware that reads Game Boy cartridges.
+# RetroBase Modul-Leser: Pico 2 firmware that reads game cartridges.
 #
 # Build (needs arm-none-eabi-gcc, cmake and pico-sdk >= 2.1):
 #   cmake -S . -B build -DPICO_SDK_PATH=/path/to/pico-sdk

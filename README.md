@@ -2,15 +2,17 @@
 
 Eine PWA (Progressive Web App) als Retro-Emulator. Läuft im Browser auf Smartphone, Tablet und Desktop und lässt sich auf den Startbildschirm legen.
 
-Verfügbar ist die **Handheld**-Konsole (inkl. Farbversion). Die **Cube**-Konsole steht auf der Startseite als „bald“, ihr Core folgt später.
+Verfügbar ist die **Handheld**-Konsole (inkl. Farbversion).
 
 ## Funktionen
 
 - Startseite mit allen Spielen als Module, zuletzt gespieltes Spiel oben, kurze Startanimation beim Spielstart
 - ROMs lokal hinzufügen (Datei-Dialog, mehrere Dateien auf einmal), gespeichert in IndexedDB
 - Modul lesen: echte Spielmodule über den Pico-Modul-Leser (`firmware/dumper`) per USB einlesen, inkl. Spielstand (Chrome, Android über WebUSB)
+- Spielstand aufs Modul sichern: Was du im Spiel speicherst, schreibt RetroBase beim Spielen aufs Modul zurück (abschaltbar). Der Stand davor bleibt auf dem Handy gesichert, siehe `js/cartsave.js`
+- Eingelesene Spiele auf Wunsch beim Abziehen des Moduls löschen, Spielstände bleiben
 - Android-App (`android/`): startet beim Einstecken des Modul-Lesers von selbst und verbindet ohne Rückfrage
-- Hüllen-Modus: Tasten der 3D-gedruckten Gameboy-Hülle einmal einlernen, danach passt sie zum jeweiligen Handy
+- Hüllen-Modus: Tasten der 3D-gedruckten Hülle einmal einlernen, danach passt sie zum jeweiligen Handy
 - Schnellwechsel zwischen Spielen direkt aus dem laufenden Spiel
 - Steuerung über:
   - On-Screen-Tasten (Maus und Touch)
@@ -41,12 +43,13 @@ js/app.js               Routing, Startseite, Spielansicht, Spielmenü, Einstellu
 js/icons.js             Symbole als Inline-SVG
 js/db.js                IndexedDB: ROMs und Spielstände
 js/input.js             Eingabe: Tastatur, On-Screen-Tasten, Gamepad
-js/hull.js              Hüllen-Modus: Tasten der Gameboy-Hülle einlernen und erkennen
+js/hull.js              Hüllen-Modus: Tasten der Hülle einlernen und erkennen
 js/cartreader.js        Modul-Leser: USB-Verbindung zum Pico (Web Serial / WebUSB)
+js/cartsave.js          Spielstand zwischen Handy und Modul abgleichen
+js/test/                Tests: node --test js/test/*.test.mjs
 firmware/dumper/        Firmware für den Pico 2 (Modul-Leser)
 android/                Android-Hülle (WebView + USB-Brücke), lädt RetroBase von GitHub Pages
 js/cores/handheld.js    Handheld-Core (Adapter um mGBA)
-js/cores/cube.js         Cube-Platzhalter
 vendor/mgba/           Vendored mGBA 2.5.1 (MPL-2.0, siehe LICENSE)
 ```
 
@@ -70,17 +73,17 @@ ROMs und Spielstände gehören nicht ins Repository. Die `.gitignore` schließt 
 
 ## Bekannte Grenzen
 
-- Der Game-Boy-Core ist mGBA. Die Genauigkeit entspricht dem Upstream-Projekt. Einzelne Spiele können trotzdem Fehler zeigen.
+- Der Handheld-Core ist mGBA. Die Genauigkeit entspricht dem Upstream-Projekt. Einzelne Spiele können trotzdem Fehler zeigen.
 - Audio startet erst nach einer Eingabe (Browser-Vorgabe).
 - Auf iOS sind Hintergrundbetrieb und Speicher eingeschränkter als auf Android.
-- Der Cube-Core existiert noch nicht. Ein brauchbarer Browser-Emulator dafür ist eine eigene, große Aufgabe.
+- Ein Modul hat nur einen Spielstand-Speicher, den das Spiel selbst belegt. Aufs Modul kommt deshalb, was im Spiel gespeichert wurde. Die Plätze 1–3 und der automatische Stand bleiben in der App.
 
 ## Lizenz
 
 RetroBase steht unter der **GNU General Public License v3.0 (GPL-3.0)**, siehe `LICENSE`.
 
-Der mitgelieferte Game-Boy-Core mGBA (`vendor/mgba/`) steht unter der **Mozilla Public License 2.0 (MPL-2.0)**, siehe `vendor/mgba/LICENSE`. Die MPL-Dateien bleiben unter der MPL. Sie sind mit der GPL-3.0 dieses Projekts kombinierbar.
+Der mitgelieferte Handheld-Core mGBA (`vendor/mgba/`) steht unter der **Mozilla Public License 2.0 (MPL-2.0)**, siehe `vendor/mgba/LICENSE`. Die MPL-Dateien bleiben unter der MPL. Sie sind mit der GPL-3.0 dieses Projekts kombinierbar.
 
 ## Namensgebung
 
-Die Konsolen heißen bewusst generisch „Handheld“ und „Cube“, damit keine Marken Dritter verwendet werden. Die Dateiendungen `.gb` und `.gbc` sind technische Formatbezeichnungen und bleiben so.
+Die Konsole heißt bewusst generisch „Handheld“, damit keine Marken Dritter verwendet werden. Die Dateiendungen `.gb` und `.gbc` sind technische Formatbezeichnungen und bleiben so.

@@ -23,6 +23,8 @@ let surface = null; // das eine Canvas, auf dem mGBA rendert
 let hooks = {};
 let paths = null;
 let currentId = null; // ID des geladenen Spiels
+let loads = 0; // zählt die Starts, siehe savePath()
+let active = false; // false nach stop(): Der Stand in IndexedDB kann dann neuer sein als der im Core
 let pressed = {};
 let saveTimer = null;
 let listening = false;
@@ -42,8 +44,10 @@ function romPath() {
   return `${paths.gamePath}/${currentId}.gb`;
 }
 
+// Eigene Datei pro Start: Beim Laden schreibt mGBA den Stand des alten Spiels noch einmal in dessen Datei.
+// Bei gleichem Namen (dasselbe Spiel nochmal) würde das einen neueren Stand, etwa vom Modul, überschreiben.
 function savePath() {
-  return `${paths.savePath}/${currentId}.sav`;
+  return `${paths.savePath}/${currentId}-${loads}.sav`;
 }
 
 function statePath() {
@@ -52,7 +56,7 @@ function statePath() {
 
 // Battery-Save des laufenden Spiels in IndexedDB sichern.
 async function persistSave() {
-  if (!mod || currentId === null) return;
+  if (!mod || currentId === null || !active) return;
   try {
     const data = mod.getSave();
     if (data && data.length) await db.putSave(currentId, data.slice());
@@ -69,7 +73,6 @@ function scheduleSave() {
 export const handheldCore = {
   id: 'hh',
   name: 'Handheld',
-  available: true,
   extensions: ['gb', 'gbc'],
   width: 160,
   height: 144,
@@ -112,23 +115,24 @@ export const handheldCore = {
     if (!romId) throw new Error('Keine ROM-ID angegeben');
     await persistSave(); // SRAM des bisherigen Spiels sichern (auch bei Neustart)
     clearTimeout(saveTimer);
+    active = false;
+    const oldSave = currentId === null ? null : savePath();
     currentId = romId;
+    loads++;
     pressed = {};
 
     mod.FS.writeFile(romPath(), bytes);
     const sram = await db.getSave(romId);
-    if (sram) {
-      mod.FS.writeFile(savePath(), sram);
-    } else {
-      try {
-        mod.FS.unlink(savePath());
-      } catch {
-        /* kein alter Save vorhanden */
-      }
-    }
+    if (sram) mod.FS.writeFile(savePath(), sram);
 
     if (!mod.loadGame(romPath(), savePath())) {
-      throw new Error('ROM konnte nicht geladen werden (keine gültige Game-Boy-Datei?)');
+      throw new Error('ROM konnte nicht geladen werden (keine gültige Spieldatei?)');
+    }
+    active = true;
+    try {
+      if (oldSave) mod.FS.unlink(oldSave);
+    } catch {
+      /* das alte Spiel hatte keinen Spielstand */
     }
     mod.resumeGame();
     applyVolume();
@@ -176,6 +180,7 @@ export const handheldCore = {
   async stop() {
     clearTimeout(saveTimer);
     await persistSave();
+    active = false;
     if (mod) mod.pauseGame();
     pressed = {};
   },
@@ -190,6 +195,12 @@ export const handheldCore = {
         pressed[key] = down;
       }
     }
+  },
+
+  // Aktueller Batterie-Spielstand des laufenden Spiels, null wenn das Spiel keinen hat
+  getSave() {
+    const data = requireModule().getSave();
+    return data?.length ? data.slice() : null;
   },
 
   async createState() {

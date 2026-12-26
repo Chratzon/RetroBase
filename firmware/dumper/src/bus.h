@@ -1,4 +1,4 @@
-// Low-level access to the Game Boy cartridge bus.
+// Low-level access to the cartridge bus.
 //
 // Pin map (see Platinenplan, identical for breadboard test and final board):
 //   GP0  SER     shift register serial data

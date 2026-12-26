@@ -17,7 +17,7 @@
 
 // Timing. The 74HC595 runs at 3.3 V in the breadboard build, where it needs
 // roughly 25 ns clock pulses. Cartridge ROMs and SRAMs need up to ~200 ns
-// access time. The values below are generous; the Game Boy itself uses a
+// access time. The values below are generous; the original console uses a
 // ~1 MHz bus, so we are still far faster than the original hardware.
 #define SHIFT_CYCLES  6    // ~40 ns at 150 MHz
 #define ACCESS_CYCLES 60   // ~400 ns

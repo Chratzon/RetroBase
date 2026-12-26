@@ -96,6 +96,7 @@ small { font-size: 0.82rem; }
 }
 
 /* ---------- Startseite ---------- */
+.home-head:not(:has(+ .tabs)) { margin-bottom: 20px; }
 .home-head { display: flex; align-items: center; justify-content: space-between; }
 .home-head .icon-btn { margin-right: -10px; }
 .wordmark { font: 800 1.5rem/1.2 var(--font-display); letter-spacing: -0.02em; }
@@ -184,13 +185,13 @@ small { font-size: 0.82rem; }
 .shot.framed { transform: scale(1.6); }
 
 .empty { text-align: center; padding: 28px 20px 30px; background: var(--surface); border-radius: 24px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
-.empty .console-art { height: 170px; margin-bottom: 8px; }
+.empty .console-art { width: 220px; margin-bottom: 8px; }
 .empty h2 { font: 800 1.15rem/1.25 var(--font-display); }
 .empty p { color: var(--muted); max-width: 32ch; margin-bottom: 6px; }
 .empty .btn { width: min(100%, 300px); }
 
 /* ---------- Startanimation ---------- */
-.console-art { display: block; height: 260px; }
+.console-art { display: block; width: min(300px, 76vw); height: auto; }
 .boot {
   position: fixed;
   inset: 0;
@@ -341,7 +342,7 @@ small { font-size: 0.82rem; }
   font-size: 0.8rem;
   font-weight: 500;
 }
-/* Tasten bleiben im Hochformat da, wo sie auch die Gameboy-Hülle drückt (früher stand hier noch „Ton“) */
+/* Tasten bleiben im Hochformat da, wo sie auch die Hülle drückt (früher stand hier noch „Ton“) */
 @media (orientation: portrait) { .pills { padding-bottom: 38px; } }
 
 /* Steuerung ausgeblendet (z. B. Tastatur oder Controller): Bild nutzt die volle Fläche */

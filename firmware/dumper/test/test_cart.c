@@ -34,7 +34,7 @@ static uint8_t ram_code(uint32_t size) {
 
 static void make_rom(uint8_t *rom, uint32_t size, uint8_t type, uint32_t ram, const char *title) {
     for (uint32_t i = 0; i < size; i++) rom[i] = (uint8_t)((i * 2654435761u) >> 24) ^ (uint8_t)(i / 0x4000);
-    memcpy(&rom[0x104], cart_nintendo_logo, 48);
+    memcpy(&rom[0x104], cart_header_logo, 48);
     memset(&rom[0x134], 0, 16);
     memcpy(&rom[0x134], title, strlen(title));
     rom[0x143] = 0; rom[0x147] = type; rom[0x148] = rom_code(size); rom[0x149] = ram_code(ram);
