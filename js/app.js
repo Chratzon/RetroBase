@@ -1,4 +1,4 @@
-// RetroBase – Haupt-App: Startseite mit Spielen, Spielansicht, Spielmenü, Einstellungen.
+// MoReDock – Haupt-App: Startseite mit Spielen, Spielansicht, Spielmenü, Einstellungen.
 // Routing über den URL-Hash, damit der Zurück-Button (Android/Browser) funktioniert.
 
 import * as db from './db.js';
@@ -6,12 +6,13 @@ import { createInput, KEYBOARD_HELP } from './input.js';
 import { handheldCore } from './cores/handheld.js';
 import * as hull from './hull.js';
 import { icon } from './icons.js';
+import { WORDMARK } from './logo.js';
 import { CartReader, appVersion, isSupported as cartReaderSupported, onReaderPlugged } from './cartreader.js';
 import * as cartsave from './cartsave.js';
 import { pixelOut } from './pixelout.js';
 import { ensureIsolated, setupPending } from './isolation.js';
 
-const APP_VERSION = '0.8.2';
+const APP_VERSION = '0.9.0';
 let isolationReady = Promise.resolve(); // siehe Start am Ende der Datei
 
 const CONSOLES = {
@@ -227,7 +228,7 @@ async function renderLibrary(consoleId) {
 
   setView(`
     <header class="home-head">
-      <h1 class="wordmark">RetroBase</h1>
+      <h1 class="wordmark">${WORDMARK}</h1>
       <button class="icon-btn" id="settings" aria-label="Einstellungen" title="Einstellungen">${icon('settings')}</button>
     </header>
     ${Object.keys(CONSOLES).length > 1 ? `
@@ -479,12 +480,12 @@ async function openCartReader(consoleId) {
 
   function showConnect() {
     if (!cartReaderSupported()) {
-      body.innerHTML = `<div class="notice">Dieser Browser kann nicht auf USB-Geräte zugreifen. Bitte RetroBase in Chrome öffnen (Android oder Computer).</div>`;
+      body.innerHTML = `<div class="notice">Dieser Browser kann nicht auf USB-Geräte zugreifen. Bitte MoReDock in Chrome öffnen (Android oder Computer).</div>`;
       return;
     }
     body.innerHTML = `
       <p>Steck den Modul-Leser (Pico mit Spielmodul) per USB an und tippe auf <b>Verbinden</b>.
-      Der Browser fragt dann, ob RetroBase auf das Gerät zugreifen darf.</p>
+      Der Browser fragt dann, ob MoReDock auf das Gerät zugreifen darf.</p>
       <button class="btn primary wide" id="cr-connect">Verbinden</button>`;
     body.querySelector('#cr-connect').onclick = () =>
       task(async () => {
@@ -653,7 +654,7 @@ async function openCartReader(consoleId) {
 
   function showBackups(rom, info, backups) {
     body.innerHTML = `
-      <p>Gesichert, bevor RetroBase sie ersetzt hat. Tippe auf einen Stand, um ihn aufs Modul zurückzuschreiben.</p>
+      <p>Gesichert, bevor MoReDock sie ersetzt hat. Tippe auf einen Stand, um ihn aufs Modul zurückzuschreiben.</p>
       <div class="rows">
         ${backups.map((b, i) => row({ id: `cr-b${i}`, icon: 'restore', label: b.savedAt ? fmtDate(b.savedAt) : 'Ältere Sicherung', sub: b.origin === 'phone' ? 'Stand vom Handy' : 'Stand vom Modul' })).join('')}
       </div>
@@ -1709,7 +1710,7 @@ function openSettings(back = null) {
         ${row({ id: 's-keys', icon: 'keyboard', label: 'Tastatur und Controller' })}
         ${switchRow('s-diag', 'Diagnose im Spiel anzeigen', 'Zählt die erkannten Tastendrücke', isDiagOn())}
       </div>
-      <p class="hint">RetroBase ${APP_VERSION}${appVersion()}. Spiele und Spielstände bleiben nur auf diesem Gerät.</p>`,
+      <p class="hint">MoReDock ${APP_VERSION}${appVersion()}. Spiele und Spielstände bleiben nur auf diesem Gerät.</p>`,
   });
 
   const $ = (sel) => el.querySelector(sel);
@@ -1770,7 +1771,7 @@ function openKeys(back) {
     full: true,
     body: `
       <dl class="keys">${KEYBOARD_HELP.map(([k, v]) => `<dt>${esc(v)}</dt><dd>${k.split(' / ').map((x) => `<kbd>${esc(x)}</kbd>`).join(' oder ')}</dd>`).join('')}</dl>
-      <p class="hint">Einen Controller erkennt RetroBase von selbst, sobald du ihn verbindest und eine Taste drückst.</p>`,
+      <p class="hint">Einen Controller erkennt MoReDock von selbst, sobald du ihn verbindest und eine Taste drückst.</p>`,
   });
 }
 
@@ -1783,7 +1784,7 @@ function openHull(back) {
     back,
     full: true,
     body: `
-      <p>Du drückst einmal jede Taste, danach weiß RetroBase, wo sie auf deinem Handy liegt.
+      <p>Du drückst einmal jede Taste, danach weiß MoReDock, wo sie auf deinem Handy liegt.
       Das Spielbild rückt dann über die Blende.</p>
       ${ready ? `<div class="rows">${switchRow('h-on', 'Hüllen-Modus', 'Ausschalten, wenn das Handy nicht in der Hülle steckt', hull.isOn())}</div>` : ''}
       <button class="btn wide ${ready ? '' : 'primary'}" id="h-setup">${ready ? 'Tasten neu einlernen' : 'Tasten einlernen'}</button>`,
@@ -1918,7 +1919,7 @@ async function importStates(rom, file) {
     return toast('Datei konnte nicht gelesen werden');
   }
   if (data?.format !== BACKUP_FORMAT || !Array.isArray(data.states)) {
-    return toast('Keine RetroBase-Sicherung');
+    return toast('Keine MoReDock-Sicherung');
   }
   if (data.romId !== rom.id) {
     return toast('Diese Sicherung gehört zu einem anderen Spiel');

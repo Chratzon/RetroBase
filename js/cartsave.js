@@ -2,10 +2,10 @@
 //
 // Ein Modul hat genau einen Spielstand-Speicher, und den belegt das Spiel selbst. Einen zweiten
 // Platz gibt es dort nicht: Zurückschreiben ersetzt den Stand auf dem Modul. Deshalb gilt:
-//   - Bevor RetroBase einen Stand überschreibt, der nicht von RetroBase stammt, wird er gesichert.
-//   - Geschrieben wird nur, wenn auf dem Modul noch das liegt, was RetroBase dort zuletzt gesehen hat.
+//   - Bevor MoReDock einen Stand überschreibt, der nicht von MoReDock stammt, wird er gesichert.
+//   - Geschrieben wird nur, wenn auf dem Modul noch das liegt, was MoReDock dort zuletzt gesehen hat.
 //   - Vor dem Schreiben wird vermerkt, was geschrieben wird. Wird das Modul mittendrin gezogen,
-//     erkennt RetroBase den halben Stand beim nächsten Einstecken und schreibt ihn fertig.
+//     erkennt MoReDock den halben Stand beim nächsten Einstecken und schreibt ihn fertig.
 //   - Nach dem Schreiben wird zurückgelesen und verglichen.
 //
 // reader ist ein CartReader (readRam, writeRam), store ist db.js. Beides kommt von außen, damit
@@ -52,7 +52,7 @@ function isTorn(bytes, { from, to }) {
   return mixed <= 1;
 }
 
-// Liegt auf dem Modul das, was RetroBase dort zuletzt gesehen oder geschrieben hat?
+// Liegt auf dem Modul das, was MoReDock dort zuletzt gesehen oder geschrieben hat?
 // Alles, was nicht genau so bekannt ist, wird gesichert, auch ein vermutlich halber Stand.
 async function checkKnown(store, romId, cart) {
   const sync = await store.getCartSync(romId);
@@ -61,7 +61,7 @@ async function checkKnown(store, romId, cart) {
   return !!sync?.pending && isTorn(cart, sync.pending);
 }
 
-// Vergleicht Modul und Handy. Sichert den Modulstand, wenn er nicht von RetroBase stammt.
+// Vergleicht Modul und Handy. Sichert den Modulstand, wenn er nicht von MoReDock stammt.
 //   same      beide gleich
 //   phone     auf dem Handy wurde weitergespielt, das Modul ist unverändert
 //   cart      auf dem Handy gibt es noch keinen (passenden) Stand

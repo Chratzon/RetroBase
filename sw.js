@@ -6,7 +6,7 @@
 // Cross-Origin-Opener-Policy und Cross-Origin-Embedder-Policy. GitHub Pages kann keine
 // eigenen Header setzen, deshalb ergänzt der Service Worker sie bei jeder eigenen Antwort.
 
-const CACHE_VERSION = 'retrobase-0.8.2';
+const CACHE_VERSION = 'retrobase-0.9.0';
 const SHELL = [
   './',
   './index.html',
@@ -20,6 +20,7 @@ const SHELL = [
   './js/input.js',
   './js/hull.js',
   './js/icons.js',
+  './js/logo.js',
   './js/cartreader.js',
   './js/cartsave.js',
   './js/isolation.js',
@@ -32,8 +33,10 @@ const SHELL = [
 ];
 
 self.addEventListener('install', (event) => {
+  // cache: 'reload' umgeht den HTTP-Cache, sonst landen beim Update alte Dateien neben neuen.
+  const files = SHELL.map((path) => new Request(path, { cache: 'reload' }));
   event.waitUntil(
-    caches.open(CACHE_VERSION).then((cache) => cache.addAll(SHELL)).then(() => self.skipWaiting())
+    caches.open(CACHE_VERSION).then((cache) => cache.addAll(files)).then(() => self.skipWaiting())
   );
 });
 
