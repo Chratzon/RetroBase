@@ -288,6 +288,10 @@ small { font-size: 0.82rem; }
   /* 1px mehr, damit durch Rundung keine Randlinie des Rahmens stehen bleibt */
   clip-path: inset(calc(40 / 224 * 100% + 1px) calc(48 / 256 * 100% + 1px));
 }
+/* Schlusseffekt beim Abziehen des Moduls, liegt über dem Spielbild (js/pixelout.js) */
+.game-canvas-holder canvas.pixel-out { position: absolute; inset: 0; }
+.game.closing { pointer-events: none; }
+.game.closing .ctl, .game.closing .game-bar { opacity: 0; transition: opacity 0.8s ease; }
 .dpad-wrap { grid-area: left; justify-self: start; }
 .pills { grid-area: pills; display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .ab { grid-area: right; justify-self: end; display: flex; gap: 10px; align-items: center; }

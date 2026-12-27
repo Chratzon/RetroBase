@@ -6,6 +6,11 @@
 - Spiele, Spielstände und Einstellungen bleiben erhalten. Gesicherte Spielstände aus RetroBase lassen sich weiter importieren
 - Android-App 0.3.0: neuer Name und neues Icon
 
+## v0.8.2
+
+- Neuer Schlusseffekt: Ziehst du das Modul oder den Modul-Leser ab, zerfällt das Spielbild in grobe Pixel, wird dunkel und das Spiel schließt sich
+- Beim Start vom Modul steht jetzt „Spiel wird geladen“ statt „kopiert“
+
 ## v0.8.1
 
 - Behoben: Steckte das Modul schon beim ersten Öffnen, startete das Spiel, bevor der Emulator eingerichtet war („Seite ist nicht cross-origin isolated“). RetroBase wartet jetzt auf die Einrichtung, lädt sich einmal neu und startet dann das Spiel

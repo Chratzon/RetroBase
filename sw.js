@@ -24,6 +24,7 @@ const SHELL = [
   './js/cartreader.js',
   './js/cartsave.js',
   './js/isolation.js',
+  './js/pixelout.js',
   './js/cores/handheld.js',
   './vendor/rubik/rubik-latin-wght-normal.woff2',
   './vendor/unbounded/unbounded-latin-800.woff2',
