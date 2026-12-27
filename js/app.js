@@ -6,10 +6,12 @@ import { createInput, KEYBOARD_HELP } from './input.js';
 import { handheldCore } from './cores/handheld.js';
 import * as hull from './hull.js';
 import { icon } from './icons.js';
-import { CartReader, isSupported as cartReaderSupported, onReaderPlugged } from './cartreader.js';
+import { CartReader, appVersion, isSupported as cartReaderSupported, onReaderPlugged } from './cartreader.js';
 import * as cartsave from './cartsave.js';
+import { ensureIsolated, setupPending } from './isolation.js';
 
-const APP_VERSION = '0.8.0';
+const APP_VERSION = '0.8.1';
+let isolationReady = Promise.resolve(); // siehe Start am Ende der Datei
 
 const CONSOLES = {
   hh: { core: handheldCore, label: 'Handheld', color: '#d4f25a', extensions: '.gb,.gbc' },
@@ -1228,6 +1230,9 @@ async function renderGame(romId) {
   currentSession.autosave = setInterval(autoSave, AUTOSAVE_MS);
 
   try {
+    if (setupPending()) toast('Emulator wird eingerichtet …', 4000);
+    await isolationReady; // lädt die Seite beim ersten Öffnen einmal neu
+    if (currentSession !== session) return;
     await c.core.init(canvas, {
       onContextLost: () => recoverGraphics(romId),
       onFrame: () => {
@@ -1248,7 +1253,7 @@ async function renderGame(romId) {
     await db.touchRom(romId);
   } catch (err) {
     console.error(err);
-    toast('Start fehlgeschlagen: ' + (err.message || err), 6000);
+    toast('Start fehlgeschlagen: ' + (err.message || err), 10000);
   } finally {
     boot?.hide();
   }
@@ -1688,7 +1693,7 @@ function openSettings(back = null) {
         ${row({ id: 's-keys', icon: 'keyboard', label: 'Tastatur und Controller' })}
         ${switchRow('s-diag', 'Diagnose im Spiel anzeigen', 'Zählt die erkannten Tastendrücke', isDiagOn())}
       </div>
-      <p class="hint">RetroBase ${APP_VERSION}. Spiele und Spielstände bleiben nur auf diesem Gerät.</p>`,
+      <p class="hint">RetroBase ${APP_VERSION}${appVersion()}. Spiele und Spielstände bleiben nur auf diesem Gerät.</p>`,
   });
 
   const $ = (sel) => el.querySelector(sel);
@@ -1940,23 +1945,17 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 
+// ---------- Start ----------
+
+// Erst anmelden: Der Service Worker macht die App offline verfügbar und liefert die Header für den Emulator.
+const swRegistered =
+  'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')
+    ? navigator.serviceWorker.register('./sw.js')
+    : null;
+swRegistered?.catch((err) => console.warn('Service Worker', err));
+isolationReady = ensureIsolated(swRegistered, () => (overlay.hidden || !!currentSession) && !cartBusy);
+
 hull.initHull();
 render();
-initCartWatch();
-
-if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-  navigator.serviceWorker.register('./sw.js').catch((err) => console.warn('Service Worker', err));
-  // Der Emulator braucht cross-origin isolation. GitHub Pages setzt die Header nicht, der Service Worker
-  // liefert sie aus. Sobald er die Seite übernimmt, muss sie einmal neu geladen werden (höchstens einmal pro Tab).
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (self.crossOriginIsolated) return;
-    try {
-      if (sessionStorage.getItem('rb-coi-reload')) return;
-      sessionStorage.setItem('rb-coi-reload', '1');
-    } catch {
-      /* ohne Speicher lieber nicht in eine Schleife laufen */
-      return;
-    }
-    location.reload();
-  });
-}
+// Ein steckendes Modul startet sofort sein Spiel, das geht erst mit fertig eingerichtetem Emulator
+isolationReady.then(initCartWatch);

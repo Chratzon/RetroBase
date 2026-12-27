@@ -46,6 +46,7 @@ js/input.js             Eingabe: Tastatur, On-Screen-Tasten, Gamepad
 js/hull.js              Hüllen-Modus: Tasten der Hülle einlernen und erkennen
 js/cartreader.js        Modul-Leser: USB-Verbindung zum Pico (Web Serial / WebUSB)
 js/cartsave.js          Spielstand zwischen Handy und Modul abgleichen
+js/isolation.js         Wartet beim ersten Öffnen, bis der Emulator starten darf
 js/test/                Tests: node --test js/test/*.test.mjs
 firmware/dumper/        Firmware für den Pico 2 (Modul-Leser)
 android/                Android-Hülle (WebView + USB-Brücke), lädt RetroBase von GitHub Pages

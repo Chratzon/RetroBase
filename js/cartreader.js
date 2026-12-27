@@ -16,8 +16,9 @@ const DATA_TIMEOUT_MS = 15000; // längste Pause innerhalb eines Datenblocks
 
 // ---------- Brücke zur Android-App ----------
 
-const native = () => window.RetroBaseUsb || null;
+export const native = () => window.RetroBaseUsb || null;
 export const inAndroidApp = () => !!native();
+export const appVersion = () => (native()?.version ? ` (App ${native().version()})` : '');
 
 // Ereignisse der Hülle: attached, detached, open, data, closed
 const nativeHub = {
