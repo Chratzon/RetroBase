@@ -206,6 +206,11 @@ export const handheldCore = {
     return data.slice();
   },
 
+  // Das sichtbare Canvas; nach dem zweiten Start ein anderes als das an init() übergebene
+  getCanvas() {
+    return surface;
+  },
+
   // Aktuelles Spielbild als PNG (für die Vorschaubilder), null wenn das nicht geht
   screenshot() {
     try {
