@@ -1,4 +1,4 @@
-// Modul-Leser: spricht den Pico mit der RetroBase-Firmware (firmware/dumper) per USB an.
+// Modul-Leser: spricht den Pico mit der MoReDock-Firmware (firmware/dumper) per USB an.
 //
 // Drei Wege zum selben Gerät:
 //   - Web Serial (Chrome/Edge am Computer)
@@ -431,7 +431,7 @@ export class CartReader {
       await new Promise((r) => setTimeout(r, 150));
       reader.inbox.clear();
       const version = await reader.version();
-      if (!version) throw new Error('Das Gerät antwortet nicht wie ein RetroBase-Modul-Leser');
+      if (!version) throw new Error('Das Gerät antwortet nicht wie ein MoReDock-Modul-Leser');
       reader.firmware = version;
     } catch (err) {
       await transport.close().catch(() => {});

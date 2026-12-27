@@ -1,4 +1,4 @@
-# RetroBase
+# MoReDock
 
 Eine PWA (Progressive Web App) als Retro-Emulator. Läuft im Browser auf Smartphone, Tablet und Desktop und lässt sich auf den Startbildschirm legen.
 
@@ -9,7 +9,7 @@ Verfügbar ist die **Handheld**-Konsole (inkl. Farbversion).
 - Startseite mit allen Spielen als Module, zuletzt gespieltes Spiel oben, kurze Startanimation beim Spielstart
 - ROMs lokal hinzufügen (Datei-Dialog, mehrere Dateien auf einmal), gespeichert in IndexedDB
 - Modul lesen: echte Spielmodule über den Pico-Modul-Leser (`firmware/dumper`) per USB einlesen, inkl. Spielstand (Chrome, Android über WebUSB)
-- Spielstand aufs Modul sichern: Was du im Spiel speicherst, schreibt RetroBase beim Spielen aufs Modul zurück (abschaltbar). Der Stand davor bleibt auf dem Handy gesichert, siehe `js/cartsave.js`
+- Spielstand aufs Modul sichern: Was du im Spiel speicherst, schreibt MoReDock beim Spielen aufs Modul zurück (abschaltbar). Der Stand davor bleibt auf dem Handy gesichert, siehe `js/cartsave.js`
 - Eingelesene Spiele auf Wunsch beim Abziehen des Moduls löschen, Spielstände bleiben
 - Android-App (`android/`): startet beim Einstecken des Modul-Lesers von selbst und verbindet ohne Rückfrage
 - Hüllen-Modus: Tasten der 3D-gedruckten Hülle einmal einlernen, danach passt sie zum jeweiligen Handy
@@ -49,7 +49,7 @@ js/cartsave.js          Spielstand zwischen Handy und Modul abgleichen
 js/isolation.js         Wartet beim ersten Öffnen, bis der Emulator starten darf
 js/test/                Tests: node --test js/test/*.test.mjs
 firmware/dumper/        Firmware für den Pico 2 (Modul-Leser)
-android/                Android-Hülle (WebView + USB-Brücke), lädt RetroBase von GitHub Pages
+android/                Android-Hülle (WebView + USB-Brücke), lädt MoReDock von GitHub Pages
 js/cores/handheld.js    Handheld-Core (Adapter um mGBA)
 vendor/mgba/           Vendored mGBA 2.5.1 (MPL-2.0, siehe LICENSE)
 ```
@@ -81,7 +81,7 @@ ROMs und Spielstände gehören nicht ins Repository. Die `.gitignore` schließt 
 
 ## Lizenz
 
-RetroBase steht unter der **GNU General Public License v3.0 (GPL-3.0)**, siehe `LICENSE`.
+MoReDock steht unter der **GNU General Public License v3.0 (GPL-3.0)**, siehe `LICENSE`.
 
 Der mitgelieferte Handheld-Core mGBA (`vendor/mgba/`) steht unter der **Mozilla Public License 2.0 (MPL-2.0)**, siehe `vendor/mgba/LICENSE`. Die MPL-Dateien bleiben unter der MPL. Sie sind mit der GPL-3.0 dieses Projekts kombinierbar.
 

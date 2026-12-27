@@ -17,7 +17,7 @@ function appProblem() {
   const app = native();
   if (!app) return null;
   if (!app.isolation) {
-    return 'Diese RetroBase-App ist zu alt für den Emulator. Bitte die neue App-Version (ab 0.2.0) installieren.';
+    return 'Diese MoReDock-App ist zu alt für den Emulator. Bitte die neue App-Version (ab 0.2.0) installieren.';
   }
   if (app.isolation() === 'unsupported') {
     return 'Die Android-WebView ist zu alt für den Emulator. Bitte im Play Store „Android System WebView“ aktualisieren und die App neu starten.';
@@ -40,7 +40,7 @@ export const setupPending = () => !isIsolated() && !appProblem();
 
 // Fehlertext für den Spielstart, falls die Seite nicht isoliert ist
 export function isolationError() {
-  return appProblem() || 'Der Emulator ist noch nicht eingerichtet. Bitte Internet prüfen, RetroBase ganz schließen und neu öffnen.';
+  return appProblem() || 'Der Emulator ist noch nicht eingerichtet. Bitte Internet prüfen, MoReDock ganz schließen und neu öffnen.';
 }
 
 // registered: Promise der Service-Worker-Anmeldung (oder null). canReload: false, solange Neuladen etwas abbrechen würde.

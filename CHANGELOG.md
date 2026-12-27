@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.9.0
+
+- Die App heißt jetzt MoReDock (vorher RetroBase) und hat ein neues Logo und ein neues App-Icon
+- Spiele, Spielstände und Einstellungen bleiben erhalten. Gesicherte Spielstände aus RetroBase lassen sich weiter importieren
+- Android-App 0.3.0: neuer Name und neues Icon
+
 ## v0.8.1
 
 - Behoben: Steckte das Modul schon beim ersten Öffnen, startete das Spiel, bevor der Emulator eingerichtet war („Seite ist nicht cross-origin isolated“). RetroBase wartet jetzt auf die Einrichtung, lädt sich einmal neu und startet dann das Spiel

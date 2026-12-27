@@ -99,7 +99,8 @@ small { font-size: 0.82rem; }
 .home-head:not(:has(+ .tabs)) { margin-bottom: 20px; }
 .home-head { display: flex; align-items: center; justify-content: space-between; }
 .home-head .icon-btn { margin-right: -10px; }
-.wordmark { font: 800 1.5rem/1.2 var(--font-display); letter-spacing: -0.02em; }
+.wordmark { line-height: 0; }
+.wordmark svg { height: 24px; width: auto; }
 
 .tabs { display: flex; gap: 4px; margin: 8px 0 20px; background: var(--surface); border-radius: 14px; padding: 4px; }
 .tabs button {

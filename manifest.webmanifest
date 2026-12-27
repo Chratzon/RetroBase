@@ -1,7 +1,7 @@
 {
   "id": "./?app=retrobase",
-  "name": "RetroBase",
-  "short_name": "RetroBase",
+  "name": "MoReDock",
+  "short_name": "MoReDock",
   "description": "PWA-Retro-Emulator für Handheld-Spiele",
   "start_url": "./?app=retrobase",
   "scope": "./",
