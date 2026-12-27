@@ -4,6 +4,7 @@
 
 import mGBA from '../../vendor/mgba/mgba.js';
 import * as db from '../db.js';
+import { isIsolated, isolationError } from '../isolation.js';
 
 const BUTTONS = {
   up: 'Up',
@@ -78,12 +79,7 @@ export const handheldCore = {
   height: 144,
 
   async init(canvas, h = {}) {
-    if (!self.crossOriginIsolated) {
-      if (window.RetroBaseUsb?.isolation?.() === 'unsupported') {
-        throw new Error('Die Android-WebView ist zu alt für den Emulator. Bitte im Play Store „Android System WebView“ aktualisieren und die App neu starten.');
-      }
-      throw new Error('Seite ist nicht cross-origin isolated. Bitte einmal neu laden.');
-    }
+    if (!isIsolated()) throw new Error(isolationError());
     hooks = h; // onFrame wird von diesem Build nicht gemeldet, bleibt aber Teil des Interfaces
     if (!mod) {
       surface = canvas;

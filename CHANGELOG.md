@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.8.1
+
+- Behoben: Steckte das Modul schon beim ersten Öffnen, startete das Spiel, bevor der Emulator eingerichtet war („Seite ist nicht cross-origin isolated“). RetroBase wartet jetzt auf die Einrichtung, lädt sich einmal neu und startet dann das Spiel
+- Ist die installierte Android-App zu alt für den Emulator, sagt RetroBase das jetzt. Ihre Version steht unten in den Einstellungen
+
 ## v0.8.0
 
 - Spielstand aufs Modul sichern: Speicherst du im Spiel, schreibt RetroBase den Stand kurz darauf aufs Modul. Abschaltbar in den Einstellungen. Der Stand, der vorher auf dem Modul lag, bleibt auf dem Handy und lässt sich unter „Modul einlesen“ → „Gesicherte Stände“ zurückholen
