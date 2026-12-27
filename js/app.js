@@ -8,9 +8,10 @@ import * as hull from './hull.js';
 import { icon } from './icons.js';
 import { CartReader, appVersion, isSupported as cartReaderSupported, onReaderPlugged } from './cartreader.js';
 import * as cartsave from './cartsave.js';
+import { pixelOut } from './pixelout.js';
 import { ensureIsolated, setupPending } from './isolation.js';
 
-const APP_VERSION = '0.8.1';
+const APP_VERSION = '0.8.2';
 let isolationReady = Promise.resolve(); // siehe Start am Ende der Datei
 
 const CONSOLES = {
@@ -796,8 +797,23 @@ async function checkCartStillThere(s) {
     return;
   }
   closeSheet({ resume: false });
+  await playPullEffect(s);
+  if (currentSession !== s) return; // währenddessen schon verlassen
   exitGame(s.consoleId); // endSession sichert Auto-Speicherstand und Spielstand
   toast(`Modul entfernt. Spiel beendet, Spielstand auf dem Handy gesichert.${later}`, 3500);
+}
+
+// Spiel anhalten und das Display verpixeln. Klappt das nicht, endet das Spiel einfach ohne Effekt.
+async function playPullEffect(s) {
+  if (!s.loaded) return;
+  document.getElementById('game')?.classList.add('closing');
+  try {
+    s.input.releaseAll();
+    await s.core.pause();
+    await pixelOut(s.core.getCanvas().parentElement, s.core.screenshot());
+  } catch (err) {
+    console.warn('Schlusseffekt fehlgeschlagen', err);
+  }
 }
 
 function cartPoll() {
@@ -989,7 +1005,7 @@ async function cartBoot(info) {
   try {
     let rom = await findRomForCart(consoleId, info);
     if (!rom) {
-      status.textContent = 'Spiel wird aufs Handy kopiert …';
+      status.textContent = 'Spiel wird geladen …';
       const bar = overlay.querySelector('#cb-bar');
       overlay.querySelector('#cb-progress').hidden = false;
       const onProgress = (done, total) => {
@@ -1016,7 +1032,7 @@ async function cartBoot(info) {
       // Beim ersten Einlesen kommt der Spielstand vom Modul mit. Einen vorhandenen Stand
       // auf dem Handy ersetzt der Autostart nie, das geht nur über „Modul einlesen“.
       if (info.ram > 0 && !(await db.getSave(rom.id))) {
-        status.textContent = 'Spielstand wird kopiert …';
+        status.textContent = 'Spielstand wird geladen …';
         const save = await cartReader.readRam(onProgress);
         if (cancelled) return;
         await db.putSave(rom.id, save.bytes);
