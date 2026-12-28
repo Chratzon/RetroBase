@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.10.0
+
+- Eingesteckte Module starten jetzt mit Vorspann und Menü des Spiels statt mitten im letzten Zwischenstand. Was im Spiel gespeichert wurde, ist dort wie gewohnt da
+- Neue Einstellung „Spielstart vom Modul“: Menü (Standard), Handy (direkt am letzten Zwischenstand weiter) oder Modul (der Spielstand vom Modul gilt ohne Nachfrage)
+- Behoben: „Neu starten“ im Spielmenü sprang zum letzten Zwischenstand zurück, statt beim Titelbild zu beginnen
+
 ## v0.9.0
 
 - Die App heißt jetzt MoReDock (vorher RetroBase) und hat ein neues Logo und ein neues App-Icon
