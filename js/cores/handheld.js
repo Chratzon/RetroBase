@@ -106,7 +106,9 @@ export const handheldCore = {
     }
   },
 
-  async load(bytes, romId) {
+  // fresh: von vorn starten (Vorspann, Menü). Sonst macht mGBA dort weiter, wo das Spiel zuletzt lief:
+  // Es legt dafür von sich aus Zwischenstände in /autosave an. Der Batterie-Spielstand gilt in beiden Fällen.
+  async load(bytes, romId, { fresh = false } = {}) {
     if (!mod) throw new Error('Core ist nicht initialisiert');
     if (!romId) throw new Error('Keine ROM-ID angegeben');
     await persistSave(); // SRAM des bisherigen Spiels sichern (auch bei Neustart)
@@ -121,6 +123,7 @@ export const handheldCore = {
     const sram = await db.getSave(romId);
     if (sram) mod.FS.writeFile(savePath(), sram);
 
+    mod.setCoreSettings({ restoreAutoSaveStateOnLoad: !fresh });
     if (!mod.loadGame(romPath(), savePath())) {
       throw new Error('ROM konnte nicht geladen werden (keine gültige Spieldatei?)');
     }

@@ -10,6 +10,7 @@ Verfügbar ist die **Handheld**-Konsole (inkl. Farbversion).
 - ROMs lokal hinzufügen (Datei-Dialog, mehrere Dateien auf einmal), gespeichert in IndexedDB
 - Modul lesen: echte Spielmodule über den Pico-Modul-Leser (`firmware/dumper`) per USB einlesen, inkl. Spielstand (Chrome, Android über WebUSB)
 - Spielstand aufs Modul sichern: Was du im Spiel speicherst, schreibt MoReDock beim Spielen aufs Modul zurück (abschaltbar). Der Stand davor bleibt auf dem Handy gesichert, siehe `js/cartsave.js`
+- Eingestecktes Modul startet mit Vorspann und Menü des Spiels. In den Einstellungen wählbar: direkt am Zwischenstand vom Handy weiter oder der Spielstand vom Modul ohne Nachfrage
 - Eingelesene Spiele auf Wunsch beim Abziehen des Moduls löschen, Spielstände bleiben
 - Android-App (`android/`): startet beim Einstecken des Modul-Lesers von selbst und verbindet ohne Rückfrage
 - Hüllen-Modus: Tasten der 3D-gedruckten Hülle einmal einlernen, danach passt sie zum jeweiligen Handy

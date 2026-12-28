@@ -12,7 +12,7 @@ import * as cartsave from './cartsave.js';
 import { pixelOut } from './pixelout.js';
 import { ensureIsolated, setupPending } from './isolation.js';
 
-const APP_VERSION = '0.9.0';
+const APP_VERSION = '0.10.0';
 let isolationReady = Promise.resolve(); // siehe Start am Ende der Datei
 
 const CONSOLES = {
@@ -73,7 +73,7 @@ function exitGame(consoleId) {
 
 // ---------- Router ----------
 
-const SETTINGS_DEFAULT = { volume: 100, swap: false, size: 'm', vshift: 0, autohide: true, frame: false };
+const SETTINGS_DEFAULT = { volume: 100, swap: false, size: 'm', vshift: 0, autohide: true, frame: false, cartStart: 'menu' };
 
 function getSettings() {
   try {
@@ -853,16 +853,29 @@ async function pollOnce() {
 const CART_SAVE_GAP_MS = 10 * 1000; // manche Spiele nutzen den Speicher auch zum Rechnen
 const CART_SAVE_TRIES = 3;
 
-// Vor dem Laden: Handy und Modul auf denselben Stand bringen
+// Vor dem Laden: Handy und Modul auf denselben Stand bringen.
+// s.cartWon heißt danach: Es gilt der Stand vom Modul, ein Zwischenstand vom Handy passt nicht mehr dazu.
 async function prepareCartSave(s) {
-  if (!s.cartKey || !cartSaveOn()) return;
+  const preferCart = s.fromCart && getSettings().cartStart === 'cart';
+  if (!s.cartKey || !(cartSaveOn() || preferCart)) return;
   try {
     await cartTask(async () => {
       const info = await cartReader.info();
       if (cartKey(info) !== s.cartKey || !cartsave.canAutoSave(info)) return;
       const { kind, cart, phone } = await cartsave.compare(cartReader, db, s.romId, info);
-      if (kind === 'cart') {
+      const takeCart = async () => {
         await cartsave.useCart(db, s.romId, info, cart);
+        s.cartWon = true;
+      };
+      // Beim Sichern abgebrochen: Auf dem Modul liegt ein halber Stand, vollständig ist nur der vom Handy
+      const unfinished = !!(await db.getCartSync(s.romId))?.pending;
+      if (kind === 'cart') {
+        await takeCart();
+      } else if (preferCart && (kind === 'conflict' || (kind === 'phone' && !cartSaveOn() && !unfinished))) {
+        await takeCart();
+        toast('Es gilt der Spielstand vom Modul. Der vom Handy ist gesichert.', 3500);
+      } else if (!cartSaveOn()) {
+        return; // nur lesen, nichts aufs Modul schreiben
       } else if (kind === 'phone') {
         await cartsave.writeCart(cartReader, db, s.romId, info, phone);
       } else if (kind === 'conflict') {
@@ -872,7 +885,7 @@ async function prepareCartSave(s) {
           options: [['cart', 'Vom Modul'], ['phone', 'Vom Handy']],
         });
         if (currentSession !== s) return;
-        if (choice === 'cart') await cartsave.useCart(db, s.romId, info, cart);
+        if (choice === 'cart') await takeCart();
         else if (choice === 'phone') {
           await db.addSaveBackup(s.romId, phone, 'phone');
           await cartsave.allowOverwrite(db, s.romId, cart);
@@ -882,6 +895,7 @@ async function prepareCartSave(s) {
           return;
         }
       }
+      if (!cartSaveOn()) return;
       s.sync = { info, synced: cartsave.cartPart(await db.getSave(s.romId), info), last: null, at: Date.now(), wroteAt: 0, fails: 0, backup: false };
     });
   } catch (err) {
@@ -1263,7 +1277,11 @@ async function renderGame(romId) {
     await prepareCartSave(session);
     if (boot) await boot.ended;
     if (currentSession !== session) return; // während der Animation verlassen
-    await c.core.load(new Uint8Array(rom.bytes), romId);
+    // Vom Modul gestartet: mit Vorspann und Menü, außer in den Einstellungen ist „Handy“ gewählt
+    const fresh = session.cartWon || (session.fromCart && getSettings().cartStart !== 'phone');
+    // Der Zwischenstand kann älter sein als das Modul: dessen Stand vor dem ersten Ersetzen sichern
+    if (!fresh && session.sync) session.sync.backup = true;
+    await c.core.load(new Uint8Array(rom.bytes), romId, { fresh });
     session.loaded = true;
     await resumeAfterRecovery(romId, c.core);
     applyMute();
@@ -1610,7 +1628,7 @@ async function openMenu(rom) {
     });
     if (!ok) return;
     closeSheet();
-    await currentSession?.core.load(new Uint8Array(rom.bytes), rom.id);
+    await currentSession?.core.load(new Uint8Array(rom.bytes), rom.id, { fresh: true });
   });
   on('#m-exit', () => {
     closeSheet({ resume: false });
@@ -1668,6 +1686,15 @@ function openBackup(rom, back) {
 }
 
 // ---------- Einstellungen ----------
+
+// Was nach dem Einstecken eines Moduls passiert. Auf dem Modul liegt nur, was im Spiel selbst gespeichert
+// wurde. Mitten ins Spiel springen geht deshalb nur mit dem Zwischenstand vom Handy.
+const CART_START = {
+  menu: { label: 'Menü', sub: 'Mit Vorspann und Menü des Spiels, wie auf der Konsole' },
+  phone: { label: 'Handy', sub: 'Direkt dort weiter, wo du auf dem Handy aufgehört hast' },
+  cart: { label: 'Modul', sub: 'Der Spielstand vom Modul gilt ohne Nachfrage. Weiter geht es im Menü des Spiels' },
+};
+
 // Eine Seite für alles, erreichbar von der Startseite und aus dem Spielmenü. Änderungen wirken sofort.
 
 function openSettings(back = null) {
@@ -1702,6 +1729,14 @@ function openSettings(back = null) {
       <h3>Modul-Leser</h3>
       <div class="rows">
         ${switchRow('s-cart', 'Modul automatisch starten', 'Das Spiel beginnt, sobald du ein Modul einsteckst', cartAutoStart())}
+        <div class="list-row">
+          ${rowText('Spielstart vom Modul', CART_START[s.cartStart].sub)}
+          <span class="segmented" role="radiogroup" aria-label="Spielstart vom Modul">
+            ${Object.entries(CART_START)
+              .map(([v, { label }]) => `<label><input type="radio" name="s-cart-start" value="${v}" ${s.cartStart === v ? 'checked' : ''}><span>${label}</span></label>`)
+              .join('')}
+          </span>
+        </div>
         ${switchRow('s-cart-save', 'Spielstand aufs Modul sichern', 'Laufend beim Spielen. Der Stand davor bleibt auf dem Handy gesichert', cartSaveOn())}
         ${switchRow('s-cart-purge', 'Spiel beim Abziehen löschen', 'Gilt für eingelesene Module. Spielstände bleiben auf dem Handy', cartPurgeOn())}
       </div>
@@ -1735,6 +1770,10 @@ function openSettings(back = null) {
     currentSession?.core.setVolume?.(v / 100);
   };
   $('#s-cart').onchange = (e) => setPref('rb-cart-auto', e.target.checked);
+  el.querySelectorAll('[name="s-cart-start"]').forEach((r) => (r.onchange = () => {
+    save({ cartStart: r.value });
+    r.closest('.list-row').querySelector('small').textContent = CART_START[r.value].sub;
+  }));
   $('#s-cart-save').onchange = (e) => {
     setPref('rb-cart-save', e.target.checked);
     if (e.target.checked && currentSession?.cartKey && !currentSession.sync) toast('Gilt ab dem nächsten Start des Spiels');
