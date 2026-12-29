@@ -379,8 +379,8 @@ module phone_dummy() {
         hull() for (x = [x0 + r, -x0 - r], y = [r, phone_l - r]) translate([x, y, 0]) cylinder(r = r - 0.4, h = 1);
     }
     color("#0b0c10") translate([-phone_w / 2 + 1.5, 5.5, -0.02]) cube([phone_w - 3, phone_l - 10, 0.05]);
-    color("#9bbc0f") translate([-31.9, 84, -0.05]) cube([63.8, 57.4, 0.05]);
-    color("#306230") translate([-12, 100, -0.07]) cube([24, 20, 0.05]);
+    color("#d4f25a") translate([-31.9, 84, -0.05]) cube([63.8, 57.4, 0.05]);
+    color("#6f8f1f") translate([-12, 100, -0.07]) cube([24, 20, 0.05]);
 }
 module cable_dummy() color("#222") {
     // gewinkelter USB-C-Stecker steckt von unten im Handy, Kabel läuft nach hinten ins Fach
@@ -408,7 +408,9 @@ module copper_dummy() color("#c87533") translate([0, 0, -panel_t - 0.06]) linear
 }
 
 // ---------- Zusammenbau ----------
-C_BODY = "#c9c4b8"; C_COVER = "#b9b3a6"; C_FRONT = "#5b4a9e"; C_SPRING = "#e0a030";
+// Markenfarben MoReDock: Tinte (Schwarz), Limette, Pink
+// Grundkörper Schwarz, Frontblende Pink, Deckel Limette, Federlippen Schwarz
+C_BODY = "#17131f"; C_COVER = "#d4f25a"; C_FRONT = "#ff3d7f"; C_SPRING = "#2a2436";
 
 // Schnitt für die Vorschau: alles oberhalb von cut_y weglassen (0 = kein Schnitt)
 cut_y = 0;
