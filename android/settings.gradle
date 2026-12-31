@@ -14,3 +14,5 @@ dependencyResolutionManagement {
 }
 rootProject.name = 'RetroBase'
 include ':app'
+// Test-App für den Fernseher (Google TV), Emulator nativ statt in der WebView
+include ':tv'

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg">#17131f</color>
+    <color name="surface">#342d44</color>
+    <color name="text">#fbf7f2</color>
+    <color name="muted">#b9b1c8</color>
+    <color name="lime">#d4f25a</color>
+
+    <style name="TvTheme" parent="@android:style/Theme.Material.NoActionBar.Fullscreen">
+        <item name="android:windowBackground">@color/bg</item>
+        <item name="android:colorAccent">@color/lime</item>
+    </style>
+
+    <string name="app_name">MoReDock TV Test</string>
+    <string name="reaction_test">Reaktionstest (ohne Spiel)</string>
+    <string name="send_title">Spiel vom Handy senden</string>
+    <string name="send_text">Code mit dem Handy scannen (gleiches WLAN)\noder eintippen:\n%1$s</string>
+    <string name="no_network">Kein WLAN gefunden. Bitte den Fernseher mit dem Netzwerk verbinden.</string>
+    <string name="received">%1$s ist da</string>
+    <string name="pad">Controller: %1$s</string>
+    <string name="no_pad">Kein Controller verbunden. Koppeln: Einstellungen, Fernbedienungen und Zubehör. Die Fernbedienung geht auch.</string>
+    <string name="delete_question">Dieses Spiel vom Fernseher löschen? Der Spielstand bleibt.</string>
+    <string name="delete">Löschen</string>
+    <string name="cancel">Abbrechen</string>
+    <string name="menu_hint">Menü: Zurück-Taste oder Start und Select eine Sekunde halten</string>
+    <string name="menu_info">Pause</string>
+    <string name="resume">Weiter</string>
+    <string name="restart">Neu starten</string>
+    <string name="metrics_on">Messwerte einblenden</string>
+    <string name="metrics_off">Messwerte ausblenden</string>
+    <string name="bench">Leistungstest</string>
+    <string name="bench_running">Test läuft …</string>
+    <string name="quit">Beenden</string>
+    <string name="load_failed">Das Spiel lässt sich nicht laden</string>
+</resources>

@@ -1,0 +1,61 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'de.retrobase.tv'
+    compileSdk 34
+    ndkVersion '27.2.12479018'
+
+    defaultConfig {
+        applicationId 'de.retrobase.tv'
+        minSdk 26
+        targetSdk 34
+        versionCode 2
+        versionName '0.1.1'
+        ndk {
+            // Der Google TV Streamer nimmt nur 32-Bit-Apps an (armeabi-v7a). x86_64 ist für den Android-Emulator.
+            abiFilters 'armeabi-v7a', 'arm64-v8a', 'x86_64'
+        }
+        externalNativeBuild {
+            cmake { arguments '-DCMAKE_BUILD_TYPE=Release' }
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path 'src/main/cpp/CMakeLists.txt'
+            version '3.31.6'
+        }
+    }
+
+    // Derselbe Schlüssel wie bei der Handy-App, siehe app/build.gradle
+    signingConfigs {
+        release {
+            def ks = System.getenv('RB_KEYSTORE_FILE')
+            if (ks) {
+                storeFile file(ks)
+                storePassword System.getenv('RB_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('RB_KEY_ALIAS') ?: 'retrobase'
+                keyPassword System.getenv('RB_KEYSTORE_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (System.getenv('RB_KEYSTORE_FILE')) signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    // QR-Code mit der Adresse, unter der das Handy ein Spiel schickt
+    implementation 'com.google.zxing:core:3.5.3'
+}
