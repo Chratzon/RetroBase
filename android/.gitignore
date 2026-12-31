@@ -2,3 +2,6 @@ local.properties
 .gradle/
 build/
 app/build/
+app/.cxx/
+tv/build/
+tv/.cxx/

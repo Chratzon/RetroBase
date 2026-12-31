@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MoReDock: Spiel senden</title>
+<style>
+  body { margin: 0; padding: 32px 20px; background: #17131f; color: #fbf7f2; font: 18px/1.45 system-ui, sans-serif; }
+  main { max-width: 460px; margin: 0 auto; }
+  h1 { font-size: 26px; margin: 0 0 8px; }
+  p { color: #b9b1c8; margin: 0 0 24px; }
+  label { display: block; background: #ff3d7f; color: #17131f; font-weight: 700; text-align: center; padding: 18px; border-radius: 14px; }
+  input { position: absolute; opacity: 0; }
+  input:focus-visible + label { outline: 3px solid #d4f25a; outline-offset: 3px; }
+  li { margin: 12px 0; overflow-wrap: anywhere; }
+  ul { padding: 0; list-style: none; }
+  .ok { color: #d4f25a; } .bad { color: #ffb454; }
+</style>
+<main>
+  <h1>Spiel an den Fernseher senden</h1>
+  <p>Wähle eine oder mehrere Spieldateien (.gb oder .gbc). Sie gehen direkt über dein WLAN an den Fernseher.</p>
+  <input type="file" id="file" multiple><label for="file">Datei wählen</label>
+  <ul id="log" aria-live="polite"></ul>
+</main>
+<script>
+  const input = document.getElementById('file');
+  input.onchange = async () => {
+    for (const file of input.files) {
+      const li = document.createElement('li');
+      li.textContent = file.name + ' wird gesendet …';
+      document.getElementById('log').prepend(li);
+      try {
+        const res = await fetch(location.pathname + '?name=' + encodeURIComponent(file.name), { method: 'POST', body: file });
+        const text = await res.text();
+        li.className = res.ok ? 'ok' : 'bad';
+        li.textContent = file.name + ': ' + (res.ok ? 'angekommen' : text);
+      } catch {
+        li.className = 'bad';
+        li.textContent = file.name + ': Fernseher nicht erreichbar. Ist die Startseite von MoReDock dort noch offen?';
+      }
+    }
+    input.value = '';
+  };
+</script>
+</html>
