@@ -16,6 +16,7 @@
 //          cover      Rückdeckel (wird verschraubt)
 //          front      Frontblende mit Tasten (wird von oben eingeschoben)
 //          spring     Federlippe, 4x drucken (2x seitlich, 2x hinten)
+//          caps_pink / caps_lime  farbige Tastenkappen (A/B Pink, Kreuz + Start/Select Limette)
 //          slot_test  kleines Teststück: nur der Halter des Modulschachts
 //
 //  Die Federlippen sind für alle Handys gleich: sie zentrieren das Handy
@@ -24,7 +25,7 @@
 // =====================================================================
 
 /* [Was soll angezeigt / exportiert werden?] */
-part = "assembly"; // [assembly, section, open, exploded, body, cover, front, spring, slot_test]
+part = "assembly"; // [assembly, section, open, exploded, body, cover, front, spring, caps_pink, caps_lime, slot_test]
 
 /* [Handy (nur für die Vorschau, die Hülle passt sich selbst an)] */
 phone_w = 76.7;
@@ -354,6 +355,8 @@ module front_panel() {
                 difference() { intersection() { dpad_beams2d(); dpad_full2d(); } dpad2d(); }
             if (key_back < 0) translate([0, 0, key_back]) linear_extrude(10) dpad2d();
         }
+        // Löcher für die M2-Schrauben der Tastenkappen (leiten den Finger nach hinten)
+        for (p = screw_pos()) translate([p[0], p[1], -10]) cylinder(d = 1.8, h = 20, $fn = 16);
         // Beschriftung (0.6 mm tief, von vorne lesbar)
         for (k = keys) translate([k[0] + k[5][0], ctrl_y + k[1] + k[5][1], -panel_t - eps])
             linear_extrude(0.6) mirror([1, 0, 0])
@@ -369,6 +372,54 @@ module front_panel() {
     }
     // Kippzapfen in der Mitte des Steuerkreuzes (berührt das Display, nicht leitend)
     translate([-dpad_x, ctrl_y, key_back - eps]) cylinder(d1 = 3, d2 = 2, h = case_lip - key_back + eps);
+}
+
+// ---------- Tastenkappen (farbig, werden aufgeschraubt) ----------
+// Jede Kappe wird mit einer Senkkopfschraube M2 x 5 (Edelstahl) auf ihre Taste
+// geschraubt. Der Schraubenkopf ist die Kontaktfläche für den Daumen, das
+// Schraubenende sitzt bündig auf der Tastenrückseite und berührt dort ein Stück
+// Kupferband, das auf dem Display aufliegt, wenn die Taste gedrückt wird.
+cap_h = 5 - (panel_t - key_travel + case_lip);   // Kappe + Taste = 5 mm (Schraubenlänge)
+// Schraubenpositionen (Mitte jeder Taste, beim Steuerkreuz Mitte jedes Arms)
+function screw_pos() = concat(
+    [for (k = keys) [k[0], ctrl_y + k[1]]],
+    [for (a = [0 : 90 : 270]) [-dpad_x + dpad_arm * cos(a), ctrl_y + dpad_arm * sin(a)]]);
+// Farben der Kappen: A/B Pink, Steuerkreuz und Start/Select Limette
+C_PINK = "#ff3d7f"; C_LIME = "#d4f25a";
+key_color = ["pink", "pink", "lime", "lime"];   // in der Reihenfolge von keys
+dpad_color = "lime";
+
+// eine Kappe: 2D-Form, Höhe, Schraubenlöcher (lokal), Unterseite bei z = 0
+module cap_solid(h) {
+    linear_extrude(h - 0.6) children();
+    for (i = [1 : 3]) translate([0, 0, h - 0.6 + (i - 1) * 0.2]) linear_extrude(0.2) offset(delta = -0.2 * i) children();
+}
+module cap_screw_hole(h) {
+    translate([0, 0, -1]) cylinder(d = 2.3, h = h + 2, $fn = 16);
+    translate([0, 0, h - 1.2]) cylinder(d1 = 2.3, d2 = 4.2, h = 1.2 + eps, $fn = 24);
+}
+module key_cap(k) difference() {
+    cap_solid(cap_h) rotate(k[2]) offset(delta = -0.3) key_cap2d(k[3]);
+    cap_screw_hole(cap_h);
+}
+module dpad_cap() difference() {
+    cap_solid(cap_h) offset(r = 0.8) offset(delta = -1.1) dpad2d();
+    for (a = [0 : 90 : 270]) rotate(a) translate([dpad_arm, 0, 0]) cap_screw_hole(cap_h);
+}
+// in Einbaulage (auf der Vorderseite der Blende), nur eine Farbe oder alle
+module caps_mounted(col = "all") {
+    for (i = [0 : len(keys) - 1]) if (col == "all" || col == key_color[i])
+        color(key_color[i] == "pink" ? C_PINK : C_LIME)
+            translate([keys[i][0], ctrl_y + keys[i][1], -panel_t]) mirror([0, 0, 1]) key_cap(keys[i]);
+    if (col == "all" || col == dpad_color)
+        color(dpad_color == "pink" ? C_PINK : C_LIME)
+            translate([-dpad_x, ctrl_y, -panel_t]) mirror([0, 0, 1]) dpad_cap();
+}
+// Drucklage: Unterseite auf dem Druckbett, je Farbe eine Datei
+module print_caps(col) {
+    idx = [for (i = [0 : len(keys) - 1]) if (key_color[i] == col) i];
+    for (j = [0 : len(idx) - 1]) if (len(idx) > 0) translate([j * 14, 0, 0]) key_cap(keys[idx[j]]);
+    if (dpad_color == col) translate([-22, 0, 0]) dpad_cap();
 }
 
 // ---------- Dummies für die Vorschau ----------
@@ -409,8 +460,8 @@ module copper_dummy() color("#c87533") translate([0, 0, -panel_t - 0.06]) linear
 
 // ---------- Zusammenbau ----------
 // Markenfarben MoReDock: Tinte (Schwarz), Limette, Pink
-// Grundkörper Schwarz, Frontblende Pink, Deckel Limette, Federlippen Schwarz
-C_BODY = "#17131f"; C_COVER = "#d4f25a"; C_FRONT = "#ff3d7f"; C_SPRING = "#2a2436";
+// Gehäuse komplett Schwarz, nur die Tastenkappen in Limette und Pink
+C_BODY = "#17131f"; C_COVER = "#1d1826"; C_FRONT = "#211c2b"; C_SPRING = "#2a2436";
 
 // Schnitt für die Vorschau: alles oberhalb von cut_y weglassen (0 = kein Schnitt)
 cut_y = 0;
@@ -419,7 +470,7 @@ module cut() if (cut_y > 0) intersection() { children(); box(-500, 500, -500, cu
 module assembly(ex = 0, with_cover = true) {
     color(C_BODY) cut() body();
     if (with_cover) color(C_COVER) translate([0, 0, ex * 1.6]) cut() cover();
-    translate([0, ex * 0.3, -ex * 2.4]) { color(C_FRONT) cut() front_panel(); cut() copper_dummy(); }
+    translate([0, ex * 0.3, -ex * 2.4]) { color(C_FRONT) cut() front_panel(); translate([0, 0, -ex * 0.6]) cut() caps_mounted(); }
     color(C_SPRING) cut() {
         for (s = [-1, 1]) translate([s * ex * 0.8, ex * 1.2, 0]) spring_side(s);
         for (s = [-1, 1]) translate([0, ex * 1.2, 0]) spring_back(s * back_spring_x);
@@ -450,3 +501,5 @@ else if (part == "cover") print_cover();
 else if (part == "front") print_front();
 else if (part == "spring") print_spring();
 else if (part == "slot_test") print_slot_test();
+else if (part == "caps_pink") print_caps("pink");
+else if (part == "caps_lime") print_caps("lime");

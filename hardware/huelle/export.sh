@@ -6,7 +6,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 mkdir -p stl bilder
 EXTRA=("$@")
-for p in body cover front spring slot_test; do
+for p in body cover front spring caps_pink caps_lime slot_test; do
   echo "STL: $p"
   openscad -q -o "stl/$p.stl" -D "part=\"$p\"" "${EXTRA[@]}" huelle.scad
 done
