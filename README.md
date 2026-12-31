@@ -53,6 +53,7 @@ js/test/                Tests: node --test js/test/*.test.mjs
 firmware/dumper/        Firmware für den Pico 2 (Modul-Leser)
 android/                Android-Hülle (WebView + USB-Brücke), lädt MoReDock von GitHub Pages
 android/tv/             Test-App für Google TV: mGBA nativ, siehe unten
+spiele/modulfang/       Kleines eigenes Spiel zum Testen der TV-App (SDCC), Prüfung in pruefen.c
 js/cores/handheld.js    Handheld-Core (Adapter um mGBA)
 vendor/mgba/           Vendored mGBA 2.5.1 (MPL-2.0, siehe LICENSE)
 ```
@@ -68,6 +69,7 @@ mGBA nutzt Threads. Dafür braucht die Seite cross-origin isolation (`COOP`/`COE
 - Spiele kommen per WLAN: Der Fernseher zeigt einen QR-Code, das Handy öffnet darüber eine Seite zum Senden. Der Empfang läuft nur, solange die Startseite der App offen ist.
 - Bauen: `gradle :tv:assembleRelease` in `android/` (Android SDK mit NDK 27.2.12479018 und CMake 3.31.6)
 - Engine auf dem PC prüfen: `cmake -B build android/tv/src/main/cpp && cmake --build build && build/engine_test spiel.gb`
+- Testspiel bauen: `make` in `spiele/modulfang` (braucht SDCC). Es kommt mit Steuerkreuz und A aus, also mit der Fernbedienung
 
 ## Auf dem Fernseher anzeigen
 

@@ -46,6 +46,7 @@ struct Engine* engineCreate(const void* rom, size_t size, const char* savePath) 
 	core->init(core);
 	mCoreInitConfig(core, NULL);
 	mCoreConfigSetDefaultIntValue(&core->config, "sgb.borders", 0);
+	core->opts.volume = 0x100; // 100 %, ohne Angabe bleibt mGBA stumm
 	core->loadConfig(core, &core->config);
 
 	// Platz auch für den großen Rahmen, falls ein Spiel ihn doch einschaltet

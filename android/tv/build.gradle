@@ -11,8 +11,8 @@ android {
         applicationId 'de.retrobase.tv'
         minSdk 26
         targetSdk 34
-        versionCode 1
-        versionName '0.1.0'
+        versionCode 2
+        versionName '0.1.1'
         ndk {
             // Der Google TV Streamer nimmt nur 32-Bit-Apps an (armeabi-v7a). x86_64 ist für den Android-Emulator.
             abiFilters 'armeabi-v7a', 'arm64-v8a', 'x86_64'
